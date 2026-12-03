@@ -67,6 +67,9 @@
   input.other { flex:1; min-width:0; }
   label.color { margin:6px 0; }
   input[type=color] { flex:none; width:36px; height:28px; padding:0; border:1px solid var(--line); border-radius:4px; background:transparent; cursor:pointer; }
+  input[type=color].blank { background:repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 50%/10px 10px; } /* no color picked: checkered, not black */
+  input[type=color].blank::-webkit-color-swatch { opacity:0; }
+  input[type=color].blank::-moz-color-swatch { opacity:0; }
   input.hex:invalid { border-bottom-color:var(--orange); }
   label.upload { flex-wrap:wrap; margin-top:8px; font-weight:600; }
   ul.files { margin:6px 0 0; padding-left:20px; font-size:14px; }
@@ -99,6 +102,10 @@
   #qs .card, .intro { animation:rise .4s ease both; }
   @keyframes rise { from { opacity:0; transform:translateY(8px); } }
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+  /* everything shows at once when the questions, fonts and logos are ready; the spinning logo shows until then */
+  body:not(.ready) main { visibility:hidden; }
+  #loading { position:fixed; top:50%; left:50%; width:96px; margin:-48px 0 0 -48px; border-radius:50%; }
+  .ready #loading { display:none; }
   .print-only { display:none !important; }
   @media print { .print-only { display:block !important; } .end-logo .print-only { display:inline-block !important; } .screen-only { display:none !important; }
     .end-logo { break-inside:avoid; background:none; border:2px solid var(--blue); } /* no dark ink block on paper */
@@ -121,10 +128,11 @@
     .sig-name { font-size:20px; }
   }
 </style>
-<link rel="preload" href="v30-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="v31-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
+<img id="loading" src="logo-small.webp?v=12" alt="Loading">
 <main>
   <div class="hero"><a href="https://diyseosupport.github.io/" aria-label="DIYSEO home"><img class="screen-only" src="form-header-logo.webp?v=12" alt="DIYSEO"><img class="print-only" src="form-header-logo.png?v=12" alt="DIYSEO"></a>
     <div class="slogan"><span class="orange">No budget.</span><br><span class="blue">No tech skills.</span><br>No problem.</div></div>
@@ -144,13 +152,17 @@
   </form>
 </main>
 <script>
+history.scrollRestoration = 'manual'; // always open at the top, never where the last visit left off
+let shown = false;
+const ready = () => { if (shown) return; shown = true; document.body.classList.add('ready'); scrollTo(0, 0); alignTo7(); };
+setTimeout(ready, 3000); // shortcut: shows the page after 3s even if a logo or font is still loading
 // both logos spin at the same speed (60 frames x 40ms) but each starts when it loads; restart them together
 addEventListener('load', () => {
   const imgs = [...document.querySelectorAll('img[src$=".gif"]')];
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v30-intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v31-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
 // shows a typed web address as a clickable link under the line, to check it opens (textContent/href only, so typing can't inject HTML)
 function livelink(input) {
@@ -163,10 +175,10 @@ function livelink(input) {
   });
 }
 // saved answers and picked files live in this browser (IndexedDB, because it can hold files)
-// shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script
-function store(fn) {
+// shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script and map the old order over (see migrate)
+function store(fn, name = 'intake-v31') {
   try {
-    const req = indexedDB.open('intake-v27', 1);
+    const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => req.result.createObjectStore('s');
     req.onsuccess = () => { const tx = req.result.transaction('s', 'readwrite'); tx.oncomplete = () => req.result.close(); fn(tx.objectStore('s')); };
   } catch (err) {} // storage blocked (some private windows): the form still works, just without saving
@@ -188,7 +200,7 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v30-intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v31-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
@@ -255,8 +267,9 @@ fetch('v30-intake-form-google.gs').then(r => r.text()).then(src => {
         const p = document.createElement('input'); p.type = 'color'; p.setAttribute('aria-label', 'Pick color ' + k);
         const h = document.createElement('input'); h.type = 'text'; h.className = 'hex'; h.placeholder = 'Color ' + k + ', e.g. #385873';
         h.pattern = '#?[0-9a-fA-F]{6}'; h.title = 'A hex code: # and 6 letters or numbers, e.g. #385873'; h.setAttribute('aria-label', 'Hex code ' + k);
-        p.addEventListener('input', () => h.value = p.value); // picker fills the box; a valid typed code moves the picker
-        h.addEventListener('input', () => { const v = '#' + h.value.trim().replace(/^#/, ''); if (/^#[0-9a-f]{6}$/i.test(v)) p.value = v; });
+        p.classList.add('blank'); // a color input can't be empty: show checkered until a color is picked or typed
+        p.addEventListener('input', () => { h.value = p.value; p.classList.remove('blank'); }); // picker fills the box; a valid typed code moves the picker
+        h.addEventListener('input', () => { const v = '#' + h.value.trim().replace(/^#/, ''), ok = /^#[0-9a-f]{6}$/i.test(v); if (ok) p.value = v; p.classList.toggle('blank', !ok); });
         l.append(p, h); card.append(l);
       }
       const font = row(card, 'Font names');
@@ -316,20 +329,21 @@ fetch('v30-intake-form-google.gs').then(r => r.text()).then(src => {
   const phone = [...qs.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Phone');
   const email = row(phone.parentNode, 'Email', '', 'email');
   email.name = 'emailAddress'; email.required = true; email.parentNode.parentNode.classList.add('req'); phone.after(email.parentNode.parentNode);
+  // Online only ticked: no business address needed
+  const addr = [...qs.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Business address'), online = addr.nextElementSibling.querySelector('input');
+  online.addEventListener('change', () => { addr.querySelector('input').required = !online.checked; addr.classList.toggle('req', !online.checked); });
   // all questions start closed (title only); one opens at a time when you click or tab into it.
   // Collapsed with max-height (not display:none) so the browser can still jump to a missed required answer.
   const cards = [...qs.children];
-  // the open card goes in the address (#q3), so a refresh reopens it; no card open = start at the top
-  const open = c => { cards.forEach(x => x.classList.toggle('open', x === c)); history.replaceState(null, '', c ? '#q' + (cards.indexOf(c) + 1) : location.pathname + location.search); };
+  // the clicked card stays where it is on screen while the one above it closes
+  const open = c => { const top = c && c.getBoundingClientRect().top; cards.forEach(x => x.classList.toggle('open', x === c)); if (c) scrollBy(0, c.getBoundingClientRect().top - top); };
   cards.forEach(c => {
     const body = document.createElement('div'); body.className = 'body';
     body.append(...[...c.childNodes].slice(1)); c.append(body);
     c.firstChild.addEventListener('click', () => open(c.classList.contains('open') ? null : c)); // click title again to close
     c.addEventListener('focusin', () => c.classList.contains('open') || open(c));
   });
-  history.scrollRestoration = 'manual';
-  const start = cards[+(location.hash.match(/^#q(\d+)$/) || [])[1] - 1];
-  if (start) { open(start); start.scrollIntoView({ block: 'start' }); } else scrollTo(0, 0);
+  Promise.all([document.fonts.ready, ...[...document.images].map(img => img.decode().catch(() => {}))]).then(ready);
   // file boxes: picking again adds to the files already chosen (browsers replace them by default); names listed, × removes one
   qs.querySelectorAll('input[type=file]').forEach(f => {
     const keep = new DataTransfer(), list = document.createElement('ul'); list.className = 'files'; f.parentNode.after(list);
@@ -350,21 +364,37 @@ fetch('v30-intake-form-google.gs').then(r => r.text()).then(src => {
   form.addEventListener('change', e => e.target.type === 'file' && saveFiles());
   form.addEventListener('click', e => e.target.closest('.files') && saveFiles()); // × removes a file without a change event
   // restore: set each saved answer, then fire its events so the joined answers, Yes/Other/Closed rows and file lists rebuild
-  store(s => {
-    const v = s.get('values'), fl = s.get('files');
-    v.onsuccess = () => (v.result || []).forEach((x, k) => { const c = ctrls[k]; if (!c) return; tick(c) ? c.checked = x : c.value = x; fire(c, 'input', 'change'); });
-    fl.onsuccess = () => (fl.result || []).forEach((list, k) => {
+  const restore = (values, files) => {
+    values.forEach((x, k) => { const c = ctrls[k]; if (!c) return; tick(c) ? c.checked = x : c.value = x; fire(c, 'input', 'change'); });
+    files.forEach((list, k) => {
       if (!boxes[k] || !list.length) return;
       const dt = new DataTransfer(); list.forEach(file => dt.items.add(file)); boxes[k].files = dt.files; fire(boxes[k], 'change');
     });
+  };
+  // answers saved before v31 (store intake-v27, v30 order): add Online only (unticked) after Business address,
+  // move the hours answers back after the domain question; files keep their order
+  const hrs = qs.querySelector('.hrow').closest('.card'), dom = hrs.previousElementSibling;
+  const a = ctrls.indexOf(addr.querySelector('input')) + 1, h = ctrls.filter(c => hrs.contains(c)).length, d = ctrls.filter(c => dom.contains(c)).length;
+  const migrate = v => [...v.slice(0, a), false, ...v.slice(a, a + 3), ...v.slice(a + 3 + h, a + 3 + h + d), ...v.slice(a + 3, a + 3 + h), ...v.slice(a + 3 + h + d)];
+  store(s => {
+    const v = s.get('values'), fl = s.get('files');
+    fl.onsuccess = () => v.result ? restore(v.result, fl.result || []) : store(o => {
+      const ov = o.get('values'), of = o.get('files');
+      of.onsuccess = () => {
+        if (ov.result) restore(migrate(ov.result), of.result || []);
+        // save into the new store first, then drop the old one, so a submitted form never comes back
+        store(n => { if (ov.result) { n.put(ctrls.map(c => tick(c) ? c.checked : c.value), 'values'); n.put(boxes.map(b => [...b.files]), 'files'); }
+          n.transaction.addEventListener('complete', () => indexedDB.deleteDatabase('intake-v27')); });
+      };
+    }, 'intake-v27');
   });
   thanks =unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
-});
+}).catch(ready);
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v30-intake-form-google.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v31-intake-form-google.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
-  entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.1917941457","entry.1966824509","entry.1603510142","entry.1977734752","entry.2120391349","entry.506718708","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
+  entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.627647688","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.1977734752","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
   upload: 'https://script.google.com/macros/s/AKfycbx7nRPuYlfxiubEJWjsiwMWBQETicdJyANAD2qFriovJ7uK_GogwahywZIJk9_eSi9q/exec' };
 const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script's doPost
 const sent = new Set(); let dir = ''; // a retry after a failed upload skips files already saved, into the same folder
