@@ -16,6 +16,7 @@
   .hero img { width:346px; max-width:100%; border-radius:0; } /* form-header-logo.*: cropped from form-header.*, cream made transparent so the page dots show */
   .slogan { font-size:clamp(1.9rem,6vw,2.7rem); font-weight:800; letter-spacing:-.035em; line-height:1.1; color:var(--ink); } /* "No problem." dark navy, as in slogan.png */
   .slogan .orange { color:var(--orange); } .slogan .blue { color:var(--blue); }
+  .end-slogan { font-size:clamp(.95rem,3.8vw,1.35rem); letter-spacing:-.02em; text-align:center; margin:0 0 18px; } /* one line under the signature box */
   img { width:100%; border-radius:8px 8px 0 0; display:block; }
   .card { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:20px 24px; margin-bottom:12px; }
   .intro { border-top:8px solid var(--blue); border-radius:0 0 8px 8px; text-align:center; }
@@ -131,7 +132,7 @@
     button { width:100%; padding:14px; }
     .hero { justify-content:center; } /* stacked on phones: keep centered */
     .end-logo { flex-direction:column; padding:22px 16px; } /* email needs the full width: logo goes under the signature */
-    .contact-links a[href^=mailto] { letter-spacing:.03em; } /* fits a 360px phone */
+    .contact-links a[href^=mailto] { letter-spacing:.03em; font-size:min(17px, 3.5vw); overflow-wrap:anywhere; } /* Georgia on iPhone is wider: smaller email fits beside its label; wraps only as a last resort */
     .end-logo img { width:84px; }
     .sig-name { font-size:20px; }
   }
@@ -156,6 +157,7 @@
     </div>
     <div><a href="https://diyseosupport.github.io/" aria-label="DIYSEO home"><img class="screen-only" src="logo-small.webp?v=12" alt="DIYSEO"><img class="print-only" src="logo-small.png?v=12" alt="DIYSEO"></a></div>
   </div>
+  <div class="slogan end-slogan"><span class="orange">No budget.</span> <span class="blue">No tech skills.</span> No problem.</div>
   <button>Submit</button>
   </form>
 </main>
