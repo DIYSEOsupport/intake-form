@@ -274,7 +274,7 @@ fetch('v21-intake-form-google.gs').then(r => r.text()).then(src => {
       const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'copy'; copy.textContent = 'Copy Monday to Tue–Fri';
       copy.addEventListener('click', () => { rows.slice(1, 5).forEach(r => { if (r.c.checked !== rows[0].c.checked) r.c.click(); r.open.value = rows[0].open.value; r.close.value = rows[0].close.value; }); card.dispatchEvent(new Event('input')); });
       card.append(copy);
-      const notes = row(card, 'Notes'); notes.placeholder = 'Optional. e.g. closed holidays, summer hours, lunch 12–1';
+      const notes = row(card, 'Notes'); notes.placeholder = 'e.g. closed holidays, summer hours, lunch 12–1';
       const join = () => t.value = rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n')
         + (notes.value.trim() ? '\nNotes: ' + notes.value.trim() : '');
       card.addEventListener('input', join); card.addEventListener('change', join);
