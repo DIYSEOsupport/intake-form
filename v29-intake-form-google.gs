@@ -210,6 +210,12 @@ function createDiyseoForm() {
 
 // Runs on each submission (trigger above). Sent from the account that ran the script.
 function sendConfirmation(e) {
+  // the business's folder gets a copy of the answers PDF; your email links to it
+  const { answers, get } = answersOf(e.source, e.response);
+  const folder = folderForAnswers(get);
+  folder.createFile(answersPdf(get('Business name'), answers));
+  // your new-submission email first, so it goes out even when the client's is skipped
+  if (underDailyCap('alerts', MAX_ALERTS_PER_DAY)) MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, ownerAlert(e.source, e.response, folder.getUrl())));
   const to = e.response.getRespondentEmail();
   if (!to) return;
   // anyone can type any address, so: one email per address per 6 hours, and a daily cap, so the form can't be used to spam
@@ -225,9 +231,15 @@ function testConfirmation() {
   MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, confirmationEmail(form, form.getResponses().pop())));
 }
 
-// The thank-you email: plain text for old mail apps, branded HTML (logo, their answers) for the rest.
-function confirmationEmail(form, response) {
-  // every question, in form order; blank ones show a dash so the PDF is the whole form
+// Sends your new-submission email for the newest response, skipping the cap. Run it to preview the email.
+function testAlert() {
+  const form = liveForm();
+  const response = form.getResponses().pop();
+  MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, ownerAlert(form, response, folderForAnswers(answersOf(form, response).get).getUrl())));
+}
+
+// Every question, in form order; blank ones show a dash so the PDF is the whole form. get(title) = one answer.
+function answersOf(form, response) {
   const given = {};
   response.getItemResponses().forEach(r => given[r.getItem().getId()] = [].concat(r.getResponse()).join(', ').trim());
   const skip = [FormApp.ItemType.SECTION_HEADER, FormApp.ItemType.IMAGE, FormApp.ItemType.PAGE_BREAK, FormApp.ItemType.VIDEO];
@@ -235,19 +247,149 @@ function confirmationEmail(form, response) {
     .filter(it => !skip.includes(it.getType()) && it.getTitle() !== 'Uploaded files') // the client can't open your Drive folder
     .map(it => [it.getTitle(), given[it.getId()] || '—']);
   const get = q => given[(form.getItems().find(it => it.getTitle() === q) || { getId: () => 0 }).getId()] || '';
+  return { answers, get };
+}
+
+function answersPdf(business, answers) {
+  return HtmlService.createHtmlOutput(answersHtml(business, answers)).getAs('application/pdf')
+    .setName((business ? business.replace(/[\\/:*?"<>|]/g, '') + ' - ' : '') + 'DIYSEO website form answers.pdf');
+}
+
+// The thank-you email: plain text for old mail apps, branded HTML (logo, their answers) for the rest.
+function confirmationEmail(form, response) {
+  const { answers, get } = answersOf(form, response);
   const business = get('Business name');
   const site = business ? 'the ' + business + ' website' : 'your website';
   return {
-    subject: 'We got your website form' + (business ? ', ' + business : ''),
+    subject: 'Thanks' + (business ? ', ' + business : '') + '! Your answers are in',
     body: 'Thanks! We got your answers, and we\'re excited to start building ' + site + '! We\'ll be in touch throughout the design process. A copy of your answers is attached (PDF).\n\n' +
       'QUESTIONS? Just reply to this email.\n\n' +
       'SAVE US TO YOUR CONTACTS so our emails don\'t land in spam: https://diyseosupport.github.io/intake-form/DIYSEO.vcf\n\n' +
       'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
     htmlBody: confirmationHtml(get('Contact name'), site),
     // the answers go in a PDF so the email stays short on phones
-    attachments: [HtmlService.createHtmlOutput(answersHtml(business, answers)).getAs('application/pdf')
-      .setName((business ? business.replace(/[\\/:*?"<>|]/g, '') + ' - ' : '') + 'DIYSEO website form answers.pdf')],
+    attachments: [answersPdf(business, answers)],
   };
+}
+
+// Outreach email, from your own Google Form: email, first name, business, where you talked, phone, notes.
+// Run createInviteForm once; it logs the form link (bookmark it). Each time you submit it, inviteSubmitted
+// makes the business's folder in DIYSEO clients, emails them the intake form link (it carries the folder's code),
+// adds a row to the Invites tab and emails you the text version and the folder link.
+function createInviteForm() {
+  const form = FormApp.create('DIYSEO website invite (owner only)')
+    .setDescription('Sends a business the intake form and makes its Drive folder. Only works signed in as DIYSEO.support@gmail.com.')
+    // Verified: Google signs the person in, so the script can check it's you (anyone with the link could open the form)
+    .setEmailCollectionType(FormApp.EmailCollectionType.VERIFIED)
+    .setConfirmationMessage('Sent. Check your email for the text version and the folder link.');
+  form.addTextItem().setTitle('Their email').setRequired(true)
+    .setValidation(FormApp.createTextValidation().requireTextIsEmail().build());
+  form.addTextItem().setTitle('First name').setRequired(true);
+  form.addTextItem().setTitle('Business name').setRequired(true);
+  form.addTextItem().setTitle('Where we talked').setHelpText('Optional, e.g. at the chamber mixer. Finishes "As we discussed ..."');
+  form.addTextItem().setTitle('Phone').setHelpText('Optional, for the text-message version');
+  form.addParagraphTextItem().setTitle('Notes').setHelpText('Private, never in the email');
+  ScriptApp.newTrigger('inviteSubmitted').forForm(form).onFormSubmit().create();
+  Logger.log('Invite form (bookmark this): ' + form.getPublishedUrl());
+}
+
+function inviteSubmitted(e) {
+  const me = Session.getEffectiveUser().getEmail();
+  if (String(e.response.getRespondentEmail()).toLowerCase() !== me.toLowerCase()) return; // not you: ignore
+  const a = {};
+  e.response.getItemResponses().forEach(r => a[r.getItem().getTitle()] = String(r.getResponse()).trim());
+  const p = { first: a['First name'], business: a['Business name'], where: a['Where we talked'] || '' };
+  const folder = newClientFolder(p.business);
+  // the code in the link tells the intake page (and doPost) which folder this business's files go in
+  const code = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  PropertiesService.getScriptProperties().setProperty('invite:' + code, folder.getId());
+  p.link = FORM_URL + '?c=' + code;
+  MailApp.sendEmail(Object.assign({ to: a['Their email'] }, inviteEmail(p)));
+  const text = inviteText(p);
+  const ss = SpreadsheetApp.openById(liveForm().getDestinationId());
+  let tab = ss.getSheetByName('Invites');
+  if (!tab) { tab = ss.insertSheet('Invites'); tab.appendRow(['Sent', 'Business', 'First name', 'Email', 'Phone', 'Where we talked', 'Notes', 'Folder', 'Text version']); tab.setFrozenRows(1); }
+  tab.appendRow([new Date(), p.business, p.first, a['Their email'], a['Phone'] || '', p.where, a['Notes'] || '', folder.getUrl(), text]);
+  MailApp.sendEmail(me, 'Invite sent: ' + p.business,
+    'Sent to ' + a['Their email'] + '.\n\nText version' + (a['Phone'] ? ' (for ' + a['Phone'] + ')' : '') + ':\n' + text + '\n\nFolder: ' + folder.getUrl() + '\nInvites tab: ' + ss.getUrl());
+}
+
+// Sends the outreach email to you with sample names. Run it to preview the email.
+function testInvite() {
+  MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, inviteEmail({ first: 'Maria', business: 'Maria\'s Bakery', where: 'at the chamber mixer', link: FORM_URL })));
+}
+
+const FORM_URL = 'https://diyseosupport.github.io/intake-form';
+const INVITE_LIST = ['Logo, plus brand colors and fonts if you know them', 'Photos: outside, inside, products or work, you and your team, happy customers',
+  'Menu, price list, or flyers', 'Business hours', 'Links: Google Business Profile, Facebook, Instagram, TikTok, Yelp', 'Up to 2 websites you like', 'A few lines about your story'];
+
+function inviteEmail(p) {
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const site = p.business ? 'the ' + p.business + ' website' : 'your website';
+  const open = 'As we discussed' + (p.where ? ' ' + p.where : '') + ', I\'m ready to start working on ' + site + '.';
+  const form = 'Tell us about ' + (p.business || 'your business') + ' in our intake form. It takes 15-30 minutes, and your answers save as you go, so you can stop and finish later on the same device.';
+  return {
+    subject: 'Next step for ' + site,
+    body: 'Hi ' + (p.first || 'there') + ',\n\n' + open + '\n\n' + form + '\n\nStart here: ' + p.link + '\n\n' +
+      'HAVE THESE HANDY (send what you have, skip the rest):\n' + INVITE_LIST.map(x => '- ' + x).join('\n') + '\n\n' +
+      'QUESTIONS? Just reply to this email.\n\n' +
+      'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
+    htmlBody: brandedHtml(
+      '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Hi ' + esc(p.first || 'there') + ',</h1>' +
+      '<p style="margin:0 0 12px">' + esc(open) + '</p>' +
+      '<p style="margin:0 0 16px">' + esc(form) + '</p>' +
+      button(p.link, 'Start my website form') +
+      '<p style="margin:18px 0 4px"><b style="color:#446386">Have these handy</b> (send what you have, skip the rest):</p>' +
+      '<ul style="margin:0 0 18px;padding-left:20px">' + INVITE_LIST.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<p style="margin:0 0 18px;border-left:4px solid #dc763a;padding:2px 0 2px 12px"><b style="color:#446386">Questions?</b> Just reply to this email.</p>'),
+  };
+}
+
+// Under 300 characters, for leads who prefer texts
+function inviteText(p) {
+  return 'Hi ' + (p.first || 'there') + ', it\'s Diana from DIYSEO. Ready to start your website? Fill in our intake form (15-30 min, saves as you go): ' +
+    p.link.replace('https://', '') + ' Have your logo, photos, hours and social links handy. Questions? Text me here.';
+}
+
+// Your new-submission email: who it is, one tap to call or email them, the Sheet and their files. Reply goes to the client.
+function ownerAlert(form, response, files) {
+  const { answers, get } = answersOf(form, response);
+  const business = get('Business name'), contact = get('Contact name'), phone = get('Phone'), email = response.getRespondentEmail();
+  const place = [get('City'), get('State')].filter(Boolean).join(', ');
+  const sheet = SpreadsheetApp.openById(form.getDestinationId()).getUrl();
+  const msg = { subject: 'New client' + (business ? ': ' + business : ''),
+    body: 'New submission\n\n' + [business, contact, phone, email, place].filter(Boolean).join('\n') +
+      '\n\nResponses Sheet: ' + sheet + (files ? '\nTheir folder: ' + files : '') + '\n\nAll answers are in the attached PDF. Reply to write to the client.',
+    htmlBody: alertHtml({ business, contact, phone, email, place, sheet, files }),
+    attachments: [answersPdf(business, answers)] };
+  if (email) msg.replyTo = email;
+  return msg;
+}
+
+// Same look as the client email. Answers are escaped: clients typed them.
+function alertHtml(a) {
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const font = "font-family:'Google Sans',Inter,Roboto,Arial,sans-serif;";
+  const row = (label, value) => value ? '<tr><td style="padding:6px 12px 6px 0;color:#446386;font-weight:700;vertical-align:top;white-space:nowrap">' + label + '</td><td style="padding:6px 0">' + value + '</td></tr>' : '';
+  const link = (href, text) => '<a href="' + esc(href) + '" style="color:#1c2d3d">' + esc(text) + '</a>';
+  const button = (href, text) => '<td style="background:#446386;border-radius:6px"><a href="' + esc(href) + '" style="display:inline-block;padding:11px 18px;color:#f6efd9;font-weight:700;text-decoration:none">' + text + '</a></td><td width="8"></td>';
+  return '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#446386;' + font + '"><tr><td align="center" style="padding:16px 8px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#f6efd9;border-radius:14px;overflow:hidden;color:#1c2d3d;font-size:16px;line-height:1.5">' +
+    '<tr><td align="center" style="padding:18px 20px 14px"><img src="https://diyseosupport.github.io/intake-form/logo-small.gif" width="72" height="72" alt="DIYSEO" style="display:block;border:0"></td></tr>' +
+    '<tr><td style="height:4px;background:#dc763a;font-size:0;line-height:0">&nbsp;</td></tr>' +
+    '<tr><td style="padding:20px 22px 22px">' +
+    '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 12px">New submission' + (a.business ? ': ' + esc(a.business) : '') + '</h1>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-left:4px solid #dc763a;padding-left:12px">' +
+    row('Contact', esc(a.contact)) + row('Phone', a.phone && link('tel:' + a.phone.replace(/[^\d+]/g, ''), a.phone)) +
+    row('Email', a.email && link('mailto:' + a.email, a.email)) + row('Location', esc(a.place)) + '</table>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px"><tr>' + button(a.sheet, 'Open responses Sheet') + (a.files ? button(a.files, 'Open their folder') : '') + '</tr></table>' +
+    // iPhone: the googlesheets:// link opens the Google Sheets app instead of the browser
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>' + button(a.sheet.replace(/^https:/, 'googlesheets:'), 'Open in Sheets app (iPhone)') + '</tr></table>' +
+    '<p style="margin:0;font-size:14px">All answers are in the attached PDF. Hit Reply to write to the client.</p>' +
+    '</td></tr>' +
+    '<tr><td align="center" style="background:#1c2d3d;color:#f6efd9;padding:12px 18px;font-size:13px">DIYSEO website intake form</td></tr>' +
+    '</table></td></tr></table>';
 }
 
 // Brand colors only (#446386 blue, #1c2d3d navy, #f6efd9 cream, #dc763a orange) and brand fonts: Gmail on the web
@@ -255,6 +397,23 @@ function confirmationEmail(form, response) {
 // Answers are escaped: clients typed them.
 function confirmationHtml(contact, site) {
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  return brandedHtml(
+    '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Thanks' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
+    '<p style="margin:0 0 16px">We got your answers, and we\'re excited to start building ' + esc(site) + '! We\'ll be in touch throughout the design process. A copy of your answers is attached as a PDF.</p>' +
+    '<p style="margin:0 0 18px;border-left:4px solid #dc763a;padding:2px 0 2px 12px"><b style="color:#446386">Questions?</b> Just reply to this email.</p>' +
+    '<p style="margin:0 0 8px">Save us to your contacts so our emails don\'t land in spam.</p>' +
+    // the card lives on the site (~/DIYSEO branding/DIYSEO.vcf, copied to the intake-form repo)
+    button('https://diyseosupport.github.io/intake-form/DIYSEO.vcf', 'Save DIYSEO to your contacts'));
+}
+
+// An HTML button (not an image, so it shows when images are blocked)
+function button(href, label) {
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 4px"><tr><td style="background:#446386;border-radius:6px">' +
+    '<a href="' + href + '" style="display:inline-block;padding:11px 20px;color:#f6efd9;font-weight:700;text-decoration:none">' + label + '</a></td></tr></table>';
+}
+
+// The look every client email shares: logo, orange bar, the middle (inner), slogan, navy signature
+function brandedHtml(inner) {
   const font = "font-family:'Google Sans',Inter,Roboto,Arial,sans-serif;";
   return '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#446386;' + font + '"><tr><td align="center" style="padding:16px 8px">' +
@@ -262,15 +421,7 @@ function confirmationHtml(contact, site) {
     // header: logo, then the orange bar from the form header
     '<tr><td align="center" style="padding:18px 20px 14px"><a href="https://diyseosupport.github.io"><img src="https://diyseosupport.github.io/intake-form/logo-small.gif" width="88" height="88" alt="DIYSEO" style="display:block;border:0"></a></td></tr>' +
     '<tr><td style="height:4px;background:#dc763a;font-size:0;line-height:0">&nbsp;</td></tr>' +
-    '<tr><td style="padding:20px 22px 4px">' +
-    '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Thanks' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
-    '<p style="margin:0 0 16px">We got your answers, and we\'re excited to start building ' + esc(site) + '! We\'ll be in touch throughout the design process. A copy of your answers is attached as a PDF.</p>' +
-    '<p style="margin:0 0 18px;border-left:4px solid #dc763a;padding:2px 0 2px 12px"><b style="color:#446386">Questions?</b> Just reply to this email.</p>' +
-    '<p style="margin:0 0 8px">Save us to your contacts so our emails don\'t land in spam.</p>' +
-    // the card lives on the site (~/DIYSEO branding/DIYSEO.vcf, copied to the intake-form repo)
-    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 4px"><tr><td style="background:#446386;border-radius:6px">' +
-    '<a href="https://diyseosupport.github.io/intake-form/DIYSEO.vcf" style="display:inline-block;padding:11px 20px;color:#f6efd9;font-weight:700;text-decoration:none">Save DIYSEO to your contacts</a></td></tr></table>' +
-    '</td></tr>' +
+    '<tr><td style="padding:20px 22px 4px">' + inner + '</td></tr>' +
     // Gmail's dark mode darkens background colors but not background images, so the slogan keeps a cream backdrop
     // the slogan is a picture (~/DIYSEO branding/slogan-email.png) because dark mode recolors text but never images
     '<tr><td align="center" style="padding:20px 20px 18px;background-image:linear-gradient(#f6efd9,#f6efd9)">' +
@@ -323,9 +474,41 @@ function liveForm() {
   throw new Error('Live form not found');
 }
 
+// One folder per business: My Drive > DIYSEO clients > <Business>. Only you can open them.
+const CLIENTS_ROOT = 'DIYSEO clients';
+function clientsRoot() {
+  const roots = DriveApp.getFoldersByName(CLIENTS_ROOT);
+  return roots.hasNext() ? roots.next() : DriveApp.createFolder(CLIENTS_ROOT);
+}
+const folderName = s => String(s).replace(/[^\w .&'-]/g, '').trim().slice(0, 100) || 'Unnamed';
+// a new folder for an invite: a second business with the same name gets " (2)"
+function newClientFolder(business) {
+  const root = clientsRoot(), base = folderName(business);
+  let name = base;
+  for (let k = 2; root.getFoldersByName(name).hasNext(); k++) name = base + ' (' + k + ')';
+  return root.createFolder(name);
+}
+// the folder an invite code points to, or null
+function inviteFolder(code) {
+  const id = /^\w{12}$/.test(code || '') && PropertiesService.getScriptProperties().getProperty('invite:' + code);
+  return id ? DriveApp.getFolderById(id) : null;
+}
+// no invite: the business's folder by name, made if missing
+function namedFolder(business) {
+  const root = clientsRoot(), found = root.getFoldersByName(folderName(business));
+  return found.hasNext() ? found.next() : root.createFolder(folderName(business));
+}
+// After a submission: the folder its uploads went to, the invite's folder, or one by business name.
+// Anyone can post to the form, so a Drive link only counts if it's a folder inside DIYSEO clients.
+function folderForAnswers(get) {
+  const up = get('Uploaded files'), id = (up.match(/^https:\/\/drive\.google\.com\/drive\/folders\/([\w-]+)/) || [])[1];
+  if (id) try { const f = DriveApp.getFolderById(id); if (f.getParents().next().getId() === clientsRoot().getId()) return f; } catch (err) {}
+  return inviteFolder((up.match(/^invite:(\w+)$/) || [])[1]) || namedFolder(get('Business name'));
+}
+
 // Web app (see top): the web page posts each uploaded file here, one per request, and gets the folder link back.
-// Files land in My Drive > Intake form uploads > <Business name - date - code>. Limits stop strangers filling the Drive.
-const UPLOAD_ROOT = 'Intake form uploads', MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024;
+// Files land in the invite's folder (code from the link), else DIYSEO clients > <Business>. Limits stop strangers filling the Drive.
+const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024;
 function doPost(e) {
   const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   try {
@@ -334,14 +517,10 @@ function doPost(e) {
     const bytes = Utilities.base64Decode(d.data);
     if (bytes.length > MAX_BYTES) return out({ error: 'Each file must be under 10 MB.' });
     if (!underDailyCap('files', MAX_FILES_PER_DAY)) return out({ error: 'Uploads are paused for today. Please email your files to DIYSEO.support@gmail.com' });
-    const dir = String(d.folder).replace(/[^\w .&'-]/g, '').trim().slice(0, 100) || 'Unnamed';
-    const roots = DriveApp.getFoldersByName(UPLOAD_ROOT);
-    const root = roots.hasNext() ? roots.next() : DriveApp.createFolder(UPLOAD_ROOT);
-    const found = root.getFoldersByName(dir);
-    const folder = found.hasNext() ? found.next() : root.createFolder(dir);
+    const folder = inviteFolder(d.code) || namedFolder(d.folder);
     let n = 0;
     for (const files = folder.getFiles(); files.hasNext(); files.next()) n++;
-    if (n >= MAX_FILES) return out({ error: 'Up to 20 files per form.' });
+    if (n >= MAX_FILES + 5) return out({ error: 'Up to 20 files per form.' }); // + 5: the folder also holds answer PDFs
     folder.createFile(Utilities.newBlob(bytes, d.type, String(d.name).slice(0, 100) || 'file'));
     return out({ folder: folder.getUrl() });
   } catch (err) {
@@ -387,7 +566,7 @@ function syncLiveForm() {
 
 // Daily caps for the whole form: the upload link and the form are public, so a script hammering them
 // can't fill the Drive or send spam. Counts per day (UTC) live in Script Properties; the lock stops two requests counting at once.
-const MAX_FILES_PER_DAY = 200, MAX_EMAILS_PER_DAY = 30;
+const MAX_FILES_PER_DAY = 200, MAX_EMAILS_PER_DAY = 30, MAX_ALERTS_PER_DAY = 50;
 function underDailyCap(kind, max) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
