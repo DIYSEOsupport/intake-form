@@ -150,18 +150,16 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v12-intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v13-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
-// shows what they typed as a clickable link under the line (textContent/href only, so typing can't inject HTML)
-function livelink(input, kind) {
+// shows a typed web address as a clickable link under the line, to check it opens (textContent/href only, so typing can't inject HTML)
+function livelink(input) {
   const a = document.createElement('a'); a.className = 'live'; a.hidden = true; input.after(a);
   input.addEventListener('input', () => {
-    const v = input.value.trim(), digits = v.replace(/\D/g, '');
-    const href = kind === 'tel' ? digits.length >= 10 && 'tel:+' + (digits.length === 10 ? '1' : '') + digits
-      : kind === 'mailto' ? /\S+@\S+\.\S+/.test(v) && 'mailto:' + v
-      : /\S+\.\S+/.test(v) && (/^https?:\/\//i.test(v) ? v : 'https://' + v);
+    const v = input.value.trim();
+    const href = /\S+\.\S+/.test(v) && (/^https?:\/\//i.test(v) ? v : 'https://' + v);
     a.hidden = !href;
-    if (href) { a.href = href; a.textContent = v; if (kind === 'url') { a.target = '_blank'; a.rel = 'noopener'; } }
+    if (href) { a.href = href; a.textContent = v; a.target = '_blank'; a.rel = 'noopener'; }
   });
 }
 // social icons, shown left of the label, in each brand's own colors (Other stays brand blue)
@@ -181,7 +179,7 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v12-intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v13-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
@@ -198,7 +196,7 @@ fetch('v12-intake-form-google.gs').then(r => r.text()).then(src => {
     if (m[1] === 'field' || m[1] === 'link' || m[1] === 'ifYes') {
       const card = qs.lastChild, t = row(card, m[2], m[3]); t.dataset.i = i++;
       t.required = m[1] === 'field'; t.parentNode.parentNode.classList.toggle('req', t.required);
-      if (m[2] === 'Phone') livelink(t, 'tel'); else if (m[1] !== 'field') livelink(t, 'url');
+      if (m[1] !== 'field') livelink(t);
       if (m[1] === 'ifYes') {
         const l = t.parentNode.parentNode; l.hidden = true;
         card.addEventListener('change', () => { const yes = card.querySelector('[value=Yes]').checked; l.hidden = !yes; t.required = yes; l.classList.toggle('req', yes); if (!yes) { t.value = ''; t.dispatchEvent(new Event('input')); } });
@@ -214,7 +212,7 @@ fetch('v12-intake-form-google.gs').then(r => r.text()).then(src => {
         const name = document.createElement('strong'); name.textContent = box.value;
         const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = 'image/*,.pdf';
         d.append(name); prev.append(d);
-        if (box.value === 'Customer reviews') { const t = document.createElement('input'); t.type = 'text'; t.placeholder = 'Link to your reviews, e.g. your Google or Yelp page'; d.append(t); livelink(t, 'url'); }
+        if (box.value === 'Customer reviews') { const t = document.createElement('input'); t.type = 'text'; t.placeholder = 'Link to your reviews, e.g. your Google or Yelp page'; d.append(t); livelink(t); }
         d.append(f);
         box.addEventListener('change', () => d.hidden = !box.checked);
       });
@@ -306,7 +304,7 @@ fetch('v12-intake-form-google.gs').then(r => r.text()).then(src => {
   // email (collected by Google, not a question) is a line right after Phone; then number every card
   const phone = [...qs.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Phone');
   const email = row(phone.parentNode, 'Email', '', 'email');
-  email.name = 'emailAddress'; email.required = true; email.parentNode.parentNode.classList.add('req'); phone.after(email.parentNode.parentNode); livelink(email, 'mailto');
+  email.name = 'emailAddress'; email.required = true; email.parentNode.parentNode.classList.add('req'); phone.after(email.parentNode.parentNode);
   // all questions start closed (title only); one opens at a time when you click or tab into it.
   // Collapsed with max-height (not display:none) so the browser can still jump to a missed required answer.
   const cards = [...qs.children];
@@ -332,7 +330,7 @@ fetch('v12-intake-form-google.gs').then(r => r.text()).then(src => {
   thanks = unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 });
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v12-intake-form-google.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v13-intake-form-google.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
   entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.1917941457","entry.1966824509","entry.1603510142","entry.1977734752","entry.2120391349","entry.506718708","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
