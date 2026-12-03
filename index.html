@@ -21,6 +21,13 @@
   .intro { border-top:8px solid var(--blue); border-radius:0 0 8px 8px; text-align:center; }
   h1 { margin:0 0 8px; font-size:28px; color:var(--blue); }
   .desc { color:var(--muted); white-space:pre-line; }
+  .done { text-align:center; border-top:8px solid var(--orange); }
+  .tick { width:56px; height:56px; border-radius:50%; background:var(--orange); margin:4px auto 12px; position:relative; }
+  .tick::after { content:''; position:absolute; left:20px; top:12px; width:12px; height:24px; border:solid #fff; border-width:0 4px 4px 0; transform:rotate(45deg); }
+  .steps { list-style:none; padding:0; margin:18px 0 4px; text-align:left; counter-reset:s; }
+  .steps li { counter-increment:s; display:flex; gap:12px; padding:12px 0; border-top:1px dotted var(--line); color:var(--muted); }
+  .steps li::before { content:counter(s); flex:none; width:28px; height:28px; border-radius:50%; background:var(--blue); color:#fff; font-weight:800; display:grid; place-items:center; }
+  .steps b { display:block; color:var(--ink); }
   .q { font-weight:600; margin-bottom:12px; }
   .ex { color:var(--muted); font-size:13px; margin:-7px 0 12px; }
   .q::after { content:" *"; color:var(--orange); }
@@ -390,7 +397,6 @@ fetch('v39-intake-form-google.gs').then(r => r.text()).then(src => {
       };
     }, 'intake-v27');
   });
-  thanks =unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 }).catch(ready);
 
 // Sends answers into the Google Form. Fill in from the "Web page hookup" line v39-intake-form-google.gs logs.
@@ -402,7 +408,6 @@ const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script
 const val = label => [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === label)?.querySelector('input')?.value.trim() || '';
 // lead code from the lead email link (?c=...): the business's Drive folder for uploads and the answers PDF
 const code = (new URLSearchParams(location.search).get('c') || '').replace(/\W/g, '').slice(0, 12);
-let thanks = '';
 document.getElementById('f').addEventListener('submit', async e => {
   e.preventDefault();
   // browsers can't require "at least one" checkbox, so check those groups here
@@ -451,9 +456,14 @@ document.getElementById('f').addEventListener('submit', async e => {
     document.querySelector('.intro').remove();
     // personalized with their first name and business; textContent, so typed names can't add HTML
     const first = val('Contact name').split(/\s+/)[0], biz = val('Business name'), card = document.createElement('div');
-    card.className = 'card'; card.append(document.createElement('h1'), document.createElement('p'));
-    card.firstChild.textContent = 'Thank you' + (first ? ', ' + first : '') + '!';
-    card.lastChild.textContent = biz ? thanks.replace('your website', 'the ' + biz + ' website') : thanks;
+    const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+    card.className = 'card done';
+    card.append(el('div', 'tick'), el('h1', '', 'Thank you' + (first ? ', ' + first : '') + '!'), el('p', 'desc', 'We got your answers' + (biz ? ' for ' + biz : '') + '. We can\u2019t wait to start on your website.'));
+    const steps = el('ol', 'steps'), tel = el('a', '', '941.500.3707'); tel.href = 'tel:+19415003707';
+    [['Watch your inbox', 'We\u2019ll email you a copy of your answers.'], ['We\u2019ll be in touch', 'We keep you posted while we design your site.'], ['More photos?', 'Reply to our email with them attached.']]
+      .forEach(([t, d]) => { const li = el('li'), x = el('span'); x.append(el('b', '', t), d); li.append(x); steps.append(li); });
+    const call = el('p', 'desc'); call.append('Questions? Call or text ', tel, '.');
+    card.append(steps, call);
     if (failed.length) { const p = document.createElement('p'), m = document.createElement('a'); m.href = 'mailto:DIYSEO.support@gmail.com'; m.textContent = 'DIYSEO.support@gmail.com';
       p.append('Your answers are in, but these files did not upload: ' + failed.join(', ') + '. Please email them to ', m, '.'); p.className = 'explain'; p.style.fontWeight = 600; card.append(p); }
     e.target.replaceWith(card);
