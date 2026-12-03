@@ -1,22 +1,13 @@
+// v37-intake-form-google.gs
 /**
- * DIYSEO Intake Form — builds the Google Form + a responses Sheet.
- * Questions come from form1.html, reworded to fit any local business.
+ * DIYSEO Intake Form: the live Google Form, its responses Sheet, the emails, and the file uploads (doPost).
  *
- * Run while signed in as diyseo.support@gmail.com:
- * script.google.com > New project > paste this > Save > Run createDiyseoForm > allow access.
- * The edit + share links print in the Execution log, plus a "Web page hookup" line for the web page.
+ * To update: paste this over the intake file in the existing Apps Script project > Save.
+ * Then run only what the update says (e.g. syncLiveForm, testAlert). Uploads changed: Deploy >
+ * Manage deployments > pencil > Version: New version > Deploy (the web app URL stays the same).
  *
- * Branding (Google doesn't let scripts set a form's theme — do this once by hand):
- *   Open the form > palette icon (Customize theme) >
- *     Header: Upload > form-header.gif (spinning cog arrow; form-header.png is the still version)
- *     Color: + (custom) > #446386
- *     Background: the lightest swatch
- *     Font style: Basic
- *
- * File uploads: after running, Deploy > New deployment > type Web app > Execute as: Me,
- * Who has access: Anyone > Deploy. Send Claude the Web app URL (it goes in the web page as FORM.upload).
- *
- * Before running: upload logo-small.gif to My Drive (it becomes the animated logo at the bottom right).
+ * Do not run createDiyseoForm. It builds a brand-new form, Sheet and triggers (that made the
+ * duplicate form on 2026-12-03); it is only for starting over from nothing.
  */
 function createDiyseoForm() {
   const form = FormApp.create('New Website Intake Form')
@@ -142,7 +133,7 @@ function createDiyseoForm() {
     'Dark',
     'Light',
   ]);
-  lines('Are there other business websites you really like? Paste up to 2 links.',
+  lines('Any websites you like for inspiration? Paste up to 2 links.',
     'e.g. www.example.com, I like how it shows the menu', 2).setRequired(false);
   choice('Do you want a contact form that sends customer messages to your email?', [
     'Yes',
@@ -168,6 +159,9 @@ function createDiyseoForm() {
   ]);
   explain('Upload a file or photo for each one you picked.',
     'A quality image we can use for inspiration or put on your site works best.');
+  note('Running a promotion or have a specials list?',
+    'e.g. 2-for-1 tacos on Tuesdays, 10% off your first visit. Upload a flyer, menu or list below.');
+  upload('Upload your promotion flyer or specials list', 'A photo, PDF or file.');
   note('About us: tell us your story.',
     'e.g. how you got started, who runs it, what you care about');
   note('Is there anything we should NOT include on your website?',
@@ -235,8 +229,8 @@ function testConfirmation() {
 // Sends your new-submission email for the newest response, skipping the cap. Run it to preview the email.
 function testAlert() {
   const form = liveForm();
-  const response = form.getResponses().pop();
-  MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, ownerAlert(form, response, folderForAnswers(answersOf(form, response).get).getUrl())));
+  const response = form.getResponses().pop(), { get } = answersOf(form, response);
+  MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, ownerAlert(form, response, folderForAnswers(get).getUrl())));
 }
 
 // Every question, in form order; blank ones show a dash so the PDF is the whole form. get(title) = one answer.
@@ -251,6 +245,12 @@ function answersOf(form, response) {
   return { answers, get };
 }
 
+// 9415003707, (941) 500-3707, +1 941 500 3707 -> 941.500.3707 (DIYSEO style); anything else stays as typed
+function phoneText(v) {
+  const d = String(v).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6) : String(v);
+}
+const telHref = v => 'tel:+1' + String(v).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
 function answersPdf(business, answers) {
   return HtmlService.createHtmlOutput(answersHtml(business, answers)).getAs('application/pdf')
     .setName((business ? business.replace(/[\\/:*?"<>|]/g, '') + ' - ' : '') + 'DIYSEO website form answers.pdf');
@@ -280,9 +280,9 @@ function ownerAlert(form, response, files) {
   const place = [get('City'), get('State')].filter(Boolean).join(', ');
   const sheet = SpreadsheetApp.openById(form.getDestinationId()).getUrl();
   const msg = { subject: 'New client' + (business ? ': ' + business : ''),
-    body: 'New submission\n\n' + [business, contact, phone, email, place].filter(Boolean).join('\n') +
+    body: 'New submission\n\n' + [business, contact, phone && phoneText(phone), email, place].filter(Boolean).join('\n') +
       '\n\nResponses Sheet: ' + sheet + (files ? '\nTheir folder: ' + files : '') + '\n\nAll answers are in the attached PDF. Reply to write to the client.',
-    htmlBody: alertHtml({ business, contact, phone, email, place, sheet, files }),
+    htmlBody: alertHtml({ business, contact, phone, email, place, files }),
     attachments: [answersPdf(business, answers)] };
   if (email) msg.replyTo = email;
   return msg;
@@ -294,7 +294,7 @@ function alertHtml(a) {
   const font = "font-family:'Google Sans',Inter,Roboto,Arial,sans-serif;";
   const row = (label, value) => value ? '<tr><td style="padding:6px 12px 6px 0;color:#446386;font-weight:700;vertical-align:top;white-space:nowrap">' + label + '</td><td style="padding:6px 0">' + value + '</td></tr>' : '';
   const link = (href, text) => '<a href="' + esc(href) + '" style="color:#1c2d3d">' + esc(text) + '</a>';
-  const button = (href, text) => '<td style="background:#446386;border-radius:6px"><a href="' + esc(href) + '" style="display:inline-block;padding:11px 18px;color:#f6efd9;font-weight:700;text-decoration:none">' + text + '</a></td><td width="8"></td>';
+  const button = (href, text) => '<td style="background:#dc763a;border-radius:6px"><a href="' + esc(href) + '" style="display:inline-block;padding:11px 18px;color:#f6efd9;font-weight:700;text-decoration:none">' + text + '</a></td><td width="8"></td>';
   return '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#446386;' + font + '"><tr><td align="center" style="padding:16px 8px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#f6efd9;border-radius:14px;overflow:hidden;color:#1c2d3d;font-size:16px;line-height:1.5">' +
@@ -303,11 +303,9 @@ function alertHtml(a) {
     '<tr><td style="padding:20px 22px 22px">' +
     '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 12px">New submission' + (a.business ? ': ' + esc(a.business) : '') + '</h1>' +
     '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border-left:4px solid #dc763a;padding-left:12px">' +
-    row('Contact', esc(a.contact)) + row('Phone', a.phone && link('tel:' + a.phone.replace(/[^\d+]/g, ''), a.phone)) +
+    row('Contact', esc(a.contact)) + row('Phone', a.phone && link(telHref(a.phone), phoneText(a.phone))) +
     row('Email', a.email && link('mailto:' + a.email, a.email)) + row('Location', esc(a.place)) + '</table>' +
-    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px"><tr>' + button(a.sheet, 'Open responses Sheet') + (a.files ? button(a.files, 'Open their folder') : '') + '</tr></table>' +
-    // iPhone: the googlesheets:// link opens the Google Sheets app instead of the browser
-    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>' + button(a.sheet.replace(/^https:/, 'googlesheets:'), 'Open in Sheets app (iPhone)') + '</tr></table>' +
+    (a.files ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>' + button(a.files, 'Open their folder') + '</tr></table>' : '') +
     '<p style="margin:0;font-size:14px">All answers are in the attached PDF. Hit Reply to write to the client.</p>' +
     '</td></tr>' +
     '<tr><td align="center" style="background:#1c2d3d;color:#f6efd9;padding:12px 18px;font-size:13px">DIYSEO website intake form</td></tr>' +
@@ -359,15 +357,22 @@ function brandedHtml(inner) {
 function answersHtml(business, answers) {
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const logo = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/logo-small.png').getContent());
-  const rows = answers.map(([q, a]) => '<tr><td style="padding:7px 12px 7px 0;border-bottom:1px dotted #446386;vertical-align:top;color:#446386;font-weight:bold;width:40%">' +
-    esc(q) + '</td><td style="padding:7px 0;border-bottom:1px dotted #446386;vertical-align:top">' + esc(a).replace(/\n/g, '<br>') + '</td></tr>').join('');
-  return '<div style="font-family:Arial,sans-serif;color:#1c2d3d;font-size:12px;line-height:1.45">' +
+  // web addresses, emails and the phone number open when tapped in the PDF
+  const a = (href, text) => '<a href="' + href + '" style="color:#446386">' + text + '</a>';
+  const cell = (q, v) => q === 'Phone' && v ? a(telHref(v), esc(phoneText(v))) :
+    esc(v).replace(/(?<![@\w.\/])((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s<,]*)?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/gi,
+      (m, url, mail) => mail ? a('mailto:' + mail, mail) : a(/^https?:/i.test(url) ? url : 'https://' + url, url)).replace(/\n/g, '<br>');
+  const rows = answers.map(([q, v]) => '<tr><td style="padding:7px 12px 7px 0;border-bottom:1px dotted #446386;vertical-align:top;color:#446386;font-weight:bold;width:40%">' +
+    esc(q) + '</td><td style="padding:7px 0;border-bottom:1px dotted #446386;vertical-align:top">' + cell(q, v) + '</td></tr>').join('');
+  // same look as the client notes PDF (client-notes skill): brand fonts, Arial if the PDF maker has none
+  return '<div style="font-family:Inter,\'Google Sans\',Roboto,Arial,sans-serif;color:#1c2d3d;font-size:12px;line-height:1.45">' +
     '<table style="width:100%;border-bottom:3px solid #dc763a;margin-bottom:14px"><tr>' +
     '<td><div style="color:#446386;font-size:20px;font-weight:bold">Website form answers</div>' +
     '<div>' + (business ? esc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td>' +
     '<td style="text-align:right"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td></tr></table>' +
     '<table style="width:100%;border-collapse:collapse">' + rows + '</table>' +
-    '<p style="margin-top:18px;color:#446386">DIYSEO · Call/Text 941.500.3707 · DIYSEO.support@gmail.com</p></div>';
+    '<table style="width:100%;margin-top:22px;border-top:3px solid #dc763a;color:#446386"><tr><td style="padding-top:8px;vertical-align:top">DIYSEO · Call/Text ' + a('tel:+19415003707', '941.500.3707') + ' · ' + a('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</td>' +
+    '<td style="padding-top:8px;text-align:right;font-weight:bold;line-height:1.25"><div style="display:inline-block;text-align:left"><span style="color:#dc763a">No budget.</span><br>No tech skills.<br><span style="color:#1c2d3d">No problem.</span></div></td></tr></table></div>';
 }
 
 // Sheet trigger: makes the new row's email open a new email. (Sheets refuses tel: links, so phone stays plain text.)
@@ -437,7 +442,10 @@ function doPost(e) {
     let n = 0;
     for (const files = folder.getFiles(); files.hasNext(); files.next()) n++;
     if (n >= MAX_FILES + 5) return out({ error: 'Up to 20 files per form.' }); // + 5: the folder also holds answer PDFs
-    folder.createFile(Utilities.newBlob(bytes, d.type, String(d.name).slice(0, 100) || 'file'));
+    const name = String(d.name).slice(0, 100) || 'file';
+    // the page retries a file whose reply got lost; the first try usually saved it, so don't save it twice
+    for (const same = folder.getFilesByName(name); same.hasNext();) if (same.next().getSize() === bytes.length) return out({ folder: folder.getUrl() });
+    folder.createFile(Utilities.newBlob(bytes, d.type, name));
     return out({ folder: folder.getUrl() });
   } catch (err) {
     return out({ error: 'Upload failed: ' + err.message });
@@ -459,7 +467,7 @@ function syncLiveForm() {
 
   ['What local towns', 'When customers look you up', 'Your vision'].forEach(t => { const it = find(t); if (it) form.deleteItem(it); });
   [['Do you want a dark or light website?', 'Do you prefer a primarily dark or light website?'],
-   ['Are there other business websites', 'Are there other business websites you really like? Paste up to 2 links.', 'e.g. www.example.com, I like how it shows the menu'],
+   ['Are there other business websites', 'Any websites you like for inspiration? Paste up to 2 links.', 'e.g. www.example.com, I like how it shows the menu'],
    ['Tell us about each one you picked.', 'Upload a file or photo for each one you picked.', 'A quality image we can use for inspiration or put on your site works best.'],
   ].forEach(([from, title, help]) => { const it = find(from); if (it) { it.setTitle(title); if (help) it.setHelpText(help); } });
   ['Do you have a slogan', 'Which of these photos', 'Are there other business websites'].forEach(t => { const it = find(t); if (it) it[typed(it)]().setRequired(false); });
@@ -487,6 +495,15 @@ function syncLiveForm() {
   const online = find('Online only?').asCheckboxItem();
   const entry = form.createResponse().withItemResponse(online.createResponse([online.getChoices()[0].getValue()])).toPrefilledUrl().match(/entry\.\d+/)[0];
   Logger.log('Send this line to Claude: Online only = ' + entry);
+  // v33: optional promotion / specials line right after the features upload note (the upload box is web page only)
+  let promo = find('Running a promotion');
+  if (!promo) {
+    promo = form.addParagraphTextItem().setTitle('Running a promotion or have a specials list?')
+      .setHelpText('e.g. 2-for-1 tacos on Tuesdays, 10% off your first visit. Upload a flyer, menu or list below.');
+    form.moveItem(promo.getIndex(), find('Upload a file or photo for each one you picked.').getIndex() + 1);
+  }
+  const p = promo.asParagraphTextItem();
+  Logger.log('Send this line to Claude: Promotion = ' + form.createResponse().withItemResponse(p.createResponse('x')).toPrefilledUrl().match(/entry\.\d+/)[0]);
 }
 
 // Daily caps for the whole form: the upload link and the form are public, so a script hammering them

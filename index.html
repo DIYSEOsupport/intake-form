@@ -127,7 +127,7 @@
     .sig-name { font-size:20px; }
   }
 </style>
-<link rel="preload" href="v36-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="v37-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -161,7 +161,7 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v36-intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v37-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
 // saved answers and picked files live in this browser (IndexedDB, because it can hold files)
 // shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script and map the old order over (see migrate)
@@ -189,7 +189,7 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v36-intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v37-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
@@ -392,7 +392,7 @@ fetch('v36-intake-form-google.gs').then(r => r.text()).then(src => {
   thanks =unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 }).catch(ready);
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v36-intake-form-google.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v37-intake-form-google.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
   entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.627647688","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.1977734752","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1756898861","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
@@ -412,23 +412,25 @@ document.getElementById('f').addEventListener('submit', async e => {
   const files = [...document.querySelectorAll('input[type=file]')].flatMap(f => [...f.files]);
   if (files.length > MAX_FILES || files.some(f => f.size > MAX_BYTES)) return alert('Please send up to 20 files, each under 10 MB. Email any extras to DIYSEO.support@gmail.com');
   const btn = e.submitter || e.target.querySelector('button:not([type=button])');
-  // a failed or stuck upload never holds back the answers: they still send, and the thank-you asks for the files by email
-  let failed = '';
+  // a failed or stuck upload never holds back the answers or the other files: each file gets 2 tries, then the page moves on
+  const failed = [];
   btn.disabled = true;
-  if (files.length) {
-    try {
-      for (const [k, file] of files.entries()) {
-        btn.textContent = `Uploading file ${k + 1} of ${files.length}...`;
+  for (const [k, file] of files.entries()) {
+    btn.textContent = `Uploading file ${k + 1} of ${files.length}...`;
+    let why = '';
+    for (let tries = 0; tries < 2; tries++) {
+      try {
         const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
-        // text/plain body: no CORS preflight, which Apps Script can't answer. 90 s per file, then give up.
+        // text/plain body: no CORS preflight, which Apps Script can't answer. 60 s per try (the script skips a copy the first try already saved).
         const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: val('Business name'), code, name: file.name, type: file.type, data }),
-          signal: AbortSignal.timeout?.(90000) }).then(r => r.json());
-        if (res.error) throw new Error(file.name + ': ' + res.error);
-        document.getElementById('upfolder').value = res.folder;
+          signal: AbortSignal.timeout?.(60000) }).then(r => r.json());
+        if (res.error) { why = res.error; break; } // the script said no (type, size, limit): trying again won't help
+        document.getElementById('upfolder').value = res.folder; why = ''; break;
+      } catch (err) {
+        why = /Timeout|Abort/.test(err.name) ? 'took too long' : 'connection problem'; // Safari reports the time limit as AbortError
       }
-    } catch (err) {
-      failed = /Timeout|Abort/.test(err.name) ? 'the upload took too long' : err.message; // Safari reports the 90 s limit as AbortError
     }
+    if (why) failed.push(file.name + ' (' + why + ')');
   }
   btn.textContent = 'Sending...';
   const up = document.getElementById('upfolder'); if (!up.value && code) up.value = 'lead:' + code; // no files: the script still finds the folder
@@ -448,8 +450,8 @@ document.getElementById('f').addEventListener('submit', async e => {
     card.className = 'card'; card.append(document.createElement('h1'), document.createElement('p'));
     card.firstChild.textContent = 'Thank you' + (first ? ', ' + first : '') + '!';
     card.lastChild.textContent = biz ? thanks.replace('your website', 'the ' + biz + ' website') : thanks;
-    if (failed) { const p = document.createElement('p'), m = document.createElement('a'); m.href = 'mailto:DIYSEO.support@gmail.com'; m.textContent = 'DIYSEO.support@gmail.com';
-      p.append('Your answers are in, but your files did not upload (' + failed + '). Please email them to ', m, '.'); p.className = 'explain'; p.style.fontWeight = 600; card.append(p); }
+    if (failed.length) { const p = document.createElement('p'), m = document.createElement('a'); m.href = 'mailto:DIYSEO.support@gmail.com'; m.textContent = 'DIYSEO.support@gmail.com';
+      p.append('Your answers are in, but these files did not upload: ' + failed.join(', ') + '. Please email them to ', m, '.'); p.className = 'explain'; p.style.fontWeight = 600; card.append(p); }
     e.target.replaceWith(card);
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
