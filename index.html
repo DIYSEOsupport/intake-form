@@ -406,7 +406,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   e.preventDefault();
   // browsers can't require "at least one" checkbox, so check those groups here
   const empty = [...document.querySelectorAll('.opts[data-req]')].find(o => !o.querySelector(':checked'));
-  if (empty) { empty.closest('.card').firstChild.click(); empty.scrollIntoView({ block: 'center' }); return alert('Please pick at least one option for: ' + empty.parentNode.querySelector('.q').textContent); }
+  if (empty) { empty.closest('.card').firstChild.click(); empty.scrollIntoView({ block: 'center' }); return alert('Please pick at least one option for: ' + empty.closest('.card').querySelector('.q').textContent); }
   if (!FORM.action) return alert('This form is not connected yet. Please call or email us instead.');
   // files go to Drive first, one request each; the folder link is sent as the last answer
   const files = [...document.querySelectorAll('input[type=file]')].flatMap(f => [...f.files]);
@@ -433,7 +433,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   btn.textContent = 'Sending...';
   const up = document.getElementById('upfolder'); if (!up.value && code) up.value = 'lead:' + code; // no files: the script still finds the folder
   const body = new URLSearchParams({ emailAddress: e.target.emailAddress.value });
-  document.querySelectorAll('textarea[data-i], input[type=text][data-i], input[data-i]:checked').forEach(v => {
+  document.querySelectorAll('textarea[data-i], input[type=text][data-i], input[type=tel][data-i], input[data-i]:checked').forEach(v => {
     const id = FORM.entries[v.dataset.i];
     if (v.value !== 'Other') return v.value && body.append(id, v.value); // blank optional links are skipped
     body.append(id, '__other_option__'); // how Google Forms receives a write-in answer
