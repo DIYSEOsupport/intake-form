@@ -443,7 +443,6 @@ document.getElementById('f').addEventListener('submit', async e => {
   });
   // no-cors: Google won't let us read the reply, so we can't confirm it landed. Check the Sheet.
   fetch(FORM.action, { method: 'POST', mode: 'no-cors', body }).then(() => {
-    store(s => s.clear());
     document.querySelector('.intro').remove();
     // personalized with their first name and business; textContent, so typed names can't add HTML
     const first = val('Contact name').split(/\s+/)[0], biz = val('Business name'), card = document.createElement('div');
