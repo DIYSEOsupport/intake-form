@@ -427,7 +427,7 @@ document.getElementById('f').addEventListener('submit', async e => {
         document.getElementById('upfolder').value = res.folder;
       }
     } catch (err) {
-      failed = err.name === 'TimeoutError' ? 'the upload took too long' : err.message;
+      failed = /Timeout|Abort/.test(err.name) ? 'the upload took too long' : err.message; // Safari reports the 90 s limit as AbortError
     }
   }
   btn.textContent = 'Sending...';
@@ -449,7 +449,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     card.firstChild.textContent = 'Thank you' + (first ? ', ' + first : '') + '!';
     card.lastChild.textContent = biz ? thanks.replace('your website', 'the ' + biz + ' website') : thanks;
     if (failed) { const p = document.createElement('p'), m = document.createElement('a'); m.href = 'mailto:DIYSEO.support@gmail.com'; m.textContent = 'DIYSEO.support@gmail.com';
-      p.append('Your answers are in, but your files did not upload (' + failed + '). Please email them to ', m, '.'); card.append(p); }
+      p.append('Your answers are in, but your files did not upload (' + failed + '). Please email them to ', m, '.'); p.className = 'explain'; p.style.fontWeight = 600; card.append(p); }
     e.target.replaceWith(card);
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
