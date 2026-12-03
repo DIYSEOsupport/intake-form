@@ -345,6 +345,12 @@ fetch('v36-intake-form-google.gs').then(r => r.text()).then(src => {
   });
   // save as they go, so they can stop and come back; upfolder is left out (a new one is made on submit)
   const form = document.getElementById('f');
+  // Submit with a missed required answer: open its card and center it (Safari won't jump into a closed card)
+  let jumped = false;
+  form.addEventListener('invalid', e => {
+    if (jumped) return; jumped = true; setTimeout(() => jumped = false);
+    open(e.target.closest('.card')); e.target.scrollIntoView({ block: 'center' });
+  }, true);
   const ctrls = [...form.querySelectorAll('input:not([type=file]), select, textarea:not(#upfolder)')], boxes = [...form.querySelectorAll('input[type=file]')];
   const tick = c => c.type === 'checkbox' || c.type === 'radio';
   const fire = (c, ...types) => types.forEach(t => c.dispatchEvent(new Event(t, { bubbles: true })));
@@ -393,7 +399,6 @@ const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLb
   upload: 'https://script.google.com/macros/s/AKfycbx7nRPuYlfxiubEJWjsiwMWBQETicdJyANAD2qFriovJ7uK_GogwahywZIJk9_eSi9q/exec' };
 const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script's doPost
 const val = label => [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === label)?.querySelector('input')?.value.trim() || '';
-const sent = new Set(); let dir = ''; // a retry after a failed upload skips files already saved, into the same folder
 // lead code from the lead email link (?c=...): the business's Drive folder for uploads and the answers PDF
 const code = (new URLSearchParams(location.search).get('c') || '').replace(/\W/g, '').slice(0, 12);
 let thanks = '';
@@ -407,27 +412,25 @@ document.getElementById('f').addEventListener('submit', async e => {
   const files = [...document.querySelectorAll('input[type=file]')].flatMap(f => [...f.files]);
   if (files.length > MAX_FILES || files.some(f => f.size > MAX_BYTES)) return alert('Please send up to 20 files, each under 10 MB. Email any extras to DIYSEO.support@gmail.com');
   const btn = e.submitter || e.target.querySelector('button:not([type=button])');
+  // a failed or stuck upload never holds back the answers: they still send, and the thank-you asks for the files by email
+  let failed = '';
+  btn.disabled = true;
   if (files.length) {
-    if (!FORM.upload) return alert('File uploads are not connected yet. Please remove your files and email them to DIYSEO.support@gmail.com');
-    const name = val('Business name');
-    dir ||= name;
-    btn.disabled = true;
     try {
       for (const [k, file] of files.entries()) {
-        if (sent.has(file)) continue;
         btn.textContent = `Uploading file ${k + 1} of ${files.length}...`;
         const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
-        // text/plain body: no CORS preflight, which Apps Script can't answer
-        const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: dir, code, name: file.name, type: file.type, data }) }).then(r => r.json());
+        // text/plain body: no CORS preflight, which Apps Script can't answer. 90 s per file, then give up.
+        const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: val('Business name'), code, name: file.name, type: file.type, data }),
+          signal: AbortSignal.timeout?.(90000) }).then(r => r.json());
         if (res.error) throw new Error(file.name + ': ' + res.error);
-        sent.add(file); document.getElementById('upfolder').value = res.folder;
+        document.getElementById('upfolder').value = res.folder;
       }
     } catch (err) {
-      btn.disabled = false; btn.textContent = 'Submit';
-      return alert('Could not upload your files (' + err.message + '). Please try again, or email them to DIYSEO.support@gmail.com');
+      failed = err.name === 'TimeoutError' ? 'the upload took too long' : err.message;
     }
-    btn.textContent = 'Sending...';
   }
+  btn.textContent = 'Sending...';
   const up = document.getElementById('upfolder'); if (!up.value && code) up.value = 'lead:' + code; // no files: the script still finds the folder
   const body = new URLSearchParams({ emailAddress: e.target.emailAddress.value });
   document.querySelectorAll('textarea[data-i], input[type=text][data-i], input[data-i]:checked').forEach(v => {
@@ -445,6 +448,8 @@ document.getElementById('f').addEventListener('submit', async e => {
     card.className = 'card'; card.append(document.createElement('h1'), document.createElement('p'));
     card.firstChild.textContent = 'Thank you' + (first ? ', ' + first : '') + '!';
     card.lastChild.textContent = biz ? thanks.replace('your website', 'the ' + biz + ' website') : thanks;
+    if (failed) { const p = document.createElement('p'), m = document.createElement('a'); m.href = 'mailto:DIYSEO.support@gmail.com'; m.textContent = 'DIYSEO.support@gmail.com';
+      p.append('Your answers are in, but your files did not upload (' + failed + '). Please email them to ', m, '.'); card.append(p); }
     e.target.replaceWith(card);
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
