@@ -353,11 +353,16 @@ fetch('v40-intake-form-google.gs').then(r => r.text()).then(src => {
   });
   // save as they go, so they can stop and come back; upfolder is left out (a new one is made on submit)
   const form = document.getElementById('f');
-  // Submit with a missed required answer: open its card (Safari won't jump into a closed card)
-  let jumped = false;
+  // Submit with a missed required answer: open its card and scroll to it, then show the browser's bubble
+  // (iPhone Safari shows no bubble for a field that is off screen, and won't jump into a closed card)
+  let jumped = false, showing = false;
   form.addEventListener('invalid', e => {
+    if (showing) return; // our own reportValidity below
+    e.preventDefault();
     if (jumped) return; jumped = true; setTimeout(() => jumped = false);
-    open(e.target.closest('.card')); // the browser then scrolls there and shows its own bubble
+    const c = e.target; open(c.closest('.card'));
+    c.scrollIntoView({ block: 'center' });
+    setTimeout(() => { showing = true; c.reportValidity(); showing = false; }, 300);
   }, true);
   const ctrls = [...form.querySelectorAll('input:not([type=file]), select, textarea:not(#upfolder)')], boxes = [...form.querySelectorAll('input[type=file]')];
   const tick = c => c.type === 'checkbox' || c.type === 'radio';
