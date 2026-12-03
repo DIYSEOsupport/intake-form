@@ -295,9 +295,10 @@ fetch('v39-intake-form-google.gs').then(r => r.text()).then(src => {
     else if (m[1] !== 'choice' && m[1] !== 'checks') { const t = document.createElement('input'); t.type = 'text'; t.required = m[1] === 'text' && !opt; t.dataset.i = i; card.append(t); }
     else {
       const opts = document.createElement('div'); opts.className = m[4].match(/'[^']*'/g).length < 5 ? 'opts list' : 'opts'; if (!opt) opts.dataset.req = ''; card.append(opts);
+      // inside this loop opt is the option text, so required comes from the group's data-req
       for (const [, opt] of m[4].matchAll(/'([^']*)'/g)) {
         const l = document.createElement('label'); const r = document.createElement('input');
-        r.type = m[1] === 'checks' ? 'checkbox' : 'radio'; r.name = m[2]; r.value = opt; r.required = r.type === 'radio' && !opt; r.dataset.i = i; l.append(r, opt); opts.append(l);
+        r.type = m[1] === 'checks' ? 'checkbox' : 'radio'; r.name = m[2]; r.value = opt; r.required = r.type === 'radio' && 'req' in opts.dataset; r.dataset.i = i; l.append(r, opt); opts.append(l);
         // write-in box: typing in it ticks Other, and it's required while Other is ticked
         if (opt === 'Other') { const t = document.createElement('input'); t.type = 'text'; t.className = 'other'; l.append(':', t); t.addEventListener('focus', () => { if (!r.disabled && !r.checked) r.click(); }); }
       }
@@ -345,11 +346,11 @@ fetch('v39-intake-form-google.gs').then(r => r.text()).then(src => {
   });
   // save as they go, so they can stop and come back; upfolder is left out (a new one is made on submit)
   const form = document.getElementById('f');
-  // Submit with a missed required answer: open its card and center it (Safari won't jump into a closed card)
+  // Submit with a missed required answer: open its card (Safari won't jump into a closed card)
   let jumped = false;
   form.addEventListener('invalid', e => {
     if (jumped) return; jumped = true; setTimeout(() => jumped = false);
-    open(e.target.closest('.card')); e.target.scrollIntoView({ block: 'center' });
+    open(e.target.closest('.card')); // the browser then scrolls there and shows its own bubble
   }, true);
   const ctrls = [...form.querySelectorAll('input:not([type=file]), select, textarea:not(#upfolder)')], boxes = [...form.querySelectorAll('input[type=file]')];
   const tick = c => c.type === 'checkbox' || c.type === 'radio';
@@ -406,7 +407,11 @@ document.getElementById('f').addEventListener('submit', async e => {
   e.preventDefault();
   // browsers can't require "at least one" checkbox, so check those groups here
   const empty = [...document.querySelectorAll('.opts[data-req]')].find(o => !o.querySelector(':checked'));
-  if (empty) { empty.closest('.card').firstChild.click(); empty.scrollIntoView({ block: 'center' }); return alert('Please pick at least one option for: ' + empty.closest('.card').querySelector('.q').textContent); }
+  if (empty) { // same small bubble the browser shows for a blank box
+    const c = empty.querySelector('input'), card = empty.closest('.card'); if (!card.classList.contains('open')) card.firstChild.click();
+    c.setCustomValidity('Please pick at least one option.'); c.reportValidity();
+    return empty.addEventListener('change', () => c.setCustomValidity(''), { once: true });
+  }
   if (!FORM.action) return alert('This form is not connected yet. Please call or email us instead.');
   // files go to Drive first, one request each; the folder link is sent as the last answer
   const files = [...document.querySelectorAll('input[type=file]')].flatMap(f => [...f.files]);
