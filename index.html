@@ -443,6 +443,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   // no-cors: Google won't let us read the reply, so we can't confirm it landed. Check the Sheet.
   fetch(FORM.action, { method: 'POST', mode: 'no-cors', body }).then(() => {
     store(s => s.clear());
+    document.querySelector('.intro').remove();
     e.target.outerHTML = `<div class="card"><h1>Thank you</h1><p>${thanks}</p></div>`;
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
