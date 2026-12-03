@@ -397,6 +397,7 @@ const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLb
   entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.627647688","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.1977734752","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
   upload: 'https://script.google.com/macros/s/AKfycbx7nRPuYlfxiubEJWjsiwMWBQETicdJyANAD2qFriovJ7uK_GogwahywZIJk9_eSi9q/exec' };
 const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script's doPost
+const val = label => [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === label)?.querySelector('input')?.value.trim() || '';
 const sent = new Set(); let dir = ''; // a retry after a failed upload skips files already saved, into the same folder
 // lead code from the lead email link (?c=...): the business's Drive folder for uploads and the answers PDF
 const code = (new URLSearchParams(location.search).get('c') || '').replace(/\W/g, '').slice(0, 12);
@@ -413,7 +414,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   const btn = e.submitter || e.target.querySelector('button:not([type=button])');
   if (files.length) {
     if (!FORM.upload) return alert('File uploads are not connected yet. Please remove your files and email them to DIYSEO.support@gmail.com');
-    const name = [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Business name').querySelector('input').value.trim();
+    const name = val('Business name');
     dir ||= name;
     btn.disabled = true;
     try {
@@ -444,7 +445,12 @@ document.getElementById('f').addEventListener('submit', async e => {
   fetch(FORM.action, { method: 'POST', mode: 'no-cors', body }).then(() => {
     store(s => s.clear());
     document.querySelector('.intro').remove();
-    e.target.outerHTML = `<div class="card"><h1>Thank you</h1><p>${thanks}</p></div>`;
+    // personalized with their first name and business; textContent, so typed names can't add HTML
+    const first = val('Contact name').split(/\s+/)[0], biz = val('Business name'), card = document.createElement('div');
+    card.className = 'card'; card.append(document.createElement('h1'), document.createElement('p'));
+    card.firstChild.textContent = 'Thank you' + (first ? ', ' + first : '') + '!';
+    card.lastChild.textContent = biz ? thanks.replace('your website', 'the ' + biz + ' website') : thanks;
+    e.target.replaceWith(card);
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
 });
