@@ -13,6 +13,9 @@
  *     Background: the lightest swatch
  *     Font style: Basic
  *
+ * File uploads: after running, Deploy > New deployment > type Web app > Execute as: Me,
+ * Who has access: Anyone > Deploy. Send Claude the Web app URL (it goes in the web page as FORM.upload).
+ *
  * Before running: upload logo-small.gif to My Drive (it becomes the animated logo at the bottom right).
  */
 function createDiyseoForm() {
@@ -28,10 +31,13 @@ function createDiyseoForm() {
   const num = q => q; // questions aren't numbered
   // several write-in lines on the web page (count, default 5); one long-answer box in the Google Form (the page sends the lines joined)
   const lines = (q, ex, count) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);
-  // explain: one long-answer box in the Google Form; the web page shows a write-in space + upload under each
-  // option ticked in the question above, and sends them joined ("About us: ...")
+  // explain: one long-answer box in the Google Form; the web page shows an upload (plus a link line for Customer reviews)
+  // under each option ticked in the question above, and sends them joined ("About us: 2 files")
   const explain = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);
   const note = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '');                  // long answer, optional
+  // colors: one optional long-answer box in the Google Form; the web page shows 5 color pickers with hex boxes
+  // and a font line, and sends them joined ("Colors: #385873, ...\nFonts: ...")
+  const colors = note;
   const para = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true); // long answer
   const text = (q, ex) => form.addTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);           // short answer
   // boxes: a numbered header, then its lines (not numbered). field = required line, link = optional line,
@@ -57,7 +63,9 @@ function createDiyseoForm() {
     const item = opts(form.addCheckboxItem().setTitle(num(q)), list).setRequired(true);
     const max = q.match(/Pick up to (\d+)/);
     if (max) item.setValidation(FormApp.createCheckboxValidation().requireSelectAtMost(+max[1]).build());
+    return item;
   };
+  // add .setRequired(false) after a question to make it optional (the web page reads it too)
 
   section('Business info');
   field('Business name');
@@ -107,7 +115,10 @@ function createDiyseoForm() {
     'Other',
   ]);
   text('Do you have a slogan or catchy line?',
-    'e.g. "Your table is always ready" or "We show up when we say we will"');
+    'e.g. "Your table is always ready" or "We show up when we say we will"').setRequired(false);
+  colors('What are your brand colors and fonts?',
+    'Optional. Hex codes look like #385873. No codes? Pick the closest color by eye.');
+  upload('Upload your logo, brand sheet, or style guide', 'Optional. A file that shows your colors and fonts helps us match them exactly.');
   checks('Which of these photos and files can you send us? Pick all you have.', [
     'Logo',
     'Outside of your business',
@@ -119,29 +130,14 @@ function createDiyseoForm() {
     'Menu, price list, or flyers',
     'None yet, use placeholder photos',
     'Other',
-  ]);
+  ]).setRequired(false);
   upload('Upload your photos, logo, or other files', 'Optional. Clear, bright, in-focus photos work best. Phone photos are fine: take them in daylight, hold steady, no filters, and send the full-size file (not a screenshot). Or email them to DIYSEO.support@gmail.com');
-  choice('Do you want a dark or light website?', [
+  choice('Do you prefer a primarily dark or light website?', [
     'Dark',
     'Light',
   ]);
-  lines('Are there other business websites you really like? Paste links if you have them.',
-    'e.g. https://diyseosupport.github.io, I like how it shows the menu', 2);
-  choice('Do you want a QR code on your printed menus, flyers, or signs that links to your new website?', [
-    'Yes, definitely',
-    'No, not at this time',
-  ]);
-  text('What local towns or neighborhoods do you want to reach most when people search on Google?',
-    'e.g. Port Charlotte, Punta Gorda, Englewood');
-  checks('When customers look you up on their phones, what should be easiest to reach? Pick up to 3.', [
-    'Call button',
-    'Directions',
-    'Hours',
-    'Booking',
-    'Menu or prices',
-    'Text us',
-    'Other',
-  ]);
+  lines('Are there other business websites you really like? Paste up to 2 links.',
+    'e.g. www.example.com, I like how it shows the menu', 2).setRequired(false);
   choice('Do you want a contact form that sends customer messages to your email?', [
     'Yes',
     'No',
@@ -154,7 +150,6 @@ function createDiyseoForm() {
   link('TikTok');
   link('Yelp');
   link('Other social links');
-  group('Your vision');
   checks('Which pages or features matter most on your website? Pick up to 3.', [
     'About us',
     'Calendar or events',
@@ -165,12 +160,17 @@ function createDiyseoForm() {
     'Questions and answers (FAQ)',
     'Other',
   ]);
-  explain('Tell us about each one you picked.',
-    'Upload a file or photo if you can. A quality image we can use for inspiration or put on your site works best.');
+  explain('Upload a file or photo for each one you picked.',
+    'Optional. A quality image we can use for inspiration or put on your site works best.');
   note('About us: tell us your story.',
     'Optional. e.g. how you got started, who runs it, what you care about');
+  note('Is there anything we should NOT include on your website?',
+    'Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
   note('Is there something we missed? Explain your vision.',
     'Optional. e.g. "I want it to feel like walking into the shop", a feature you have in mind, or anything else');
+
+  // last entry: the web page fills it with the client's Drive upload folder link (not shown on the page)
+  form.addTextItem().setTitle('Uploaded files').setHelpText('Drive folder link, filled in by the web page');
 
   // Animated logo, bottom right, just above Submit
   form.addImageItem()
@@ -215,4 +215,58 @@ function sendConfirmation(e) {
       'no filters, and send the full-size file (not a screenshot).\n\n' +
       'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com',
   });
+}
+
+// Web app (see top): the web page posts each uploaded file here, one per request, and gets the folder link back.
+// Files land in My Drive > Intake form uploads > <Business name - date - code>. Limits stop strangers filling the Drive.
+const UPLOAD_ROOT = 'Intake form uploads', MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024;
+function doPost(e) {
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (!/^(image\/[\w.+-]+|application\/pdf)$/.test(d.type)) return out({ error: 'Only images and PDFs can be uploaded.' });
+    const bytes = Utilities.base64Decode(d.data);
+    if (bytes.length > MAX_BYTES) return out({ error: 'Each file must be under 10 MB.' });
+    const dir = String(d.folder).replace(/[^\w .&'-]/g, '').trim().slice(0, 100) || 'Unnamed';
+    const roots = DriveApp.getFoldersByName(UPLOAD_ROOT);
+    const root = roots.hasNext() ? roots.next() : DriveApp.createFolder(UPLOAD_ROOT);
+    const found = root.getFoldersByName(dir);
+    const folder = found.hasNext() ? found.next() : root.createFolder(dir);
+    let n = 0;
+    for (const files = folder.getFiles(); files.hasNext(); files.next()) n++;
+    if (n >= MAX_FILES) return out({ error: 'Up to 20 files per form.' });
+    folder.createFile(Utilities.newBlob(bytes, d.type, String(d.name).slice(0, 100) || 'file'));
+    return out({ folder: folder.getUrl() });
+  } catch (err) {
+    return out({ error: 'Upload failed: ' + err.message });
+  }
+}
+
+// Applies this version's question changes to the live form instead of making a new one, so its entry IDs
+// stay and the web page keeps working. Safe to run twice. After pasting: pick syncLiveForm > Run.
+function syncLiveForm() {
+  let form;
+  for (const files = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS); files.hasNext() && !form;) {
+    const f = FormApp.openById(files.next().getId());
+    if (f.getPublishedUrl().includes('1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1')) form = f;
+  }
+  if (!form) throw new Error('Live form not found');
+  const find = start => form.getItems().find(it => it.getTitle().startsWith(start));
+  const typed = it => ({ TEXT: 'asTextItem', PARAGRAPH_TEXT: 'asParagraphTextItem', CHECKBOX: 'asCheckboxItem', MULTIPLE_CHOICE: 'asMultipleChoiceItem' })[String(it.getType())];
+
+  ['What local towns', 'When customers look you up', 'Your vision'].forEach(t => { const it = find(t); if (it) form.deleteItem(it); });
+  [['Do you want a dark or light website?', 'Do you prefer a primarily dark or light website?'],
+   ['Are there other business websites', 'Are there other business websites you really like? Paste up to 2 links.', 'e.g. www.example.com, I like how it shows the menu'],
+   ['Tell us about each one you picked.', 'Upload a file or photo for each one you picked.', 'Optional. A quality image we can use for inspiration or put on your site works best.'],
+  ].forEach(([from, title, help]) => { const it = find(from); if (it) { it.setTitle(title); if (help) it.setHelpText(help); } });
+  ['Do you have a slogan', 'Which of these photos', 'Are there other business websites'].forEach(t => { const it = find(t); if (it) it[typed(it)]().setRequired(false); });
+
+  let not = find('Is there anything we should NOT include');
+  if (!not) {
+    not = form.addParagraphTextItem().setTitle('Is there anything we should NOT include on your website?')
+      .setHelpText('Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
+    form.moveItem(not.getIndex(), find('Is there something we missed').getIndex());
+  }
+  Logger.log('Send this line to Claude: NOT include = ' +
+    form.createResponse().withItemResponse(not.asParagraphTextItem().createResponse('x')).toPrefilledUrl().match(/entry\.\d+/)[0]);
 }

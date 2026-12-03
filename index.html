@@ -40,9 +40,10 @@
     background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1.33 -1.33 26.66 26.66'><path fill='%23dc763a' d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.130.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.620-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'/><clipPath id='c'><circle cx='12' cy='12' r='10'/></clipPath><g clip-path='url(%23c)'><g fill='%23446386'><path d='M2.7 21.4L9.8 12.3L12.2 14.6L16.9 8.1L15.4 6.9L23 1.5L20.2 10.5L18.7 9.3L12.6 17.4L10.2 15Z'/><animateTransform attributeName='transform' type='translate' values='-17.1 19.7;12.2 -20.8' dur='1.3s' repeatCount='indefinite'/></g></g></svg>") center/contain no-repeat; }
   .sub { margin-top:16px; }
   .explain { margin-top:12px; padding-left:12px; border-left:3px solid var(--orange); }
-  .explain textarea { margin:4px 0 6px; } .q.sub { font-weight:600; }
+  .explain input[type=text] { margin:4px 0 6px; } .q.sub { font-weight:600; }
   /* box lines: label left, line right; label on top on phones */
   label.field { display:grid; grid-template-columns:170px 1fr; gap:8px; align-items:end; margin:6px 0; }
+  label.box { margin:2px 0 10px 89px; } /* tick box under a line: lines up with the line, not the label */
   .field > span { font-weight:600; display:flex; align-items:center; gap:6px; }
   .field > span svg { width:22px; height:22px; flex:none; color:var(--blue); overflow:visible; }
   .live { display:block; font-size:13px; margin-top:2px; }
@@ -59,6 +60,9 @@
   input[type=radio]:checked, input[type=checkbox]:checked { background:var(--blue); box-shadow:inset 0 0 0 3px var(--surface); }
   label:has(input:disabled) { opacity:.45; cursor:not-allowed; }
   input.other { flex:1; min-width:0; }
+  label.color { margin:6px 0; }
+  input[type=color] { flex:none; width:36px; height:28px; padding:0; border:1px solid var(--line); border-radius:4px; background:transparent; cursor:pointer; }
+  input.hex:invalid { border-bottom-color:var(--orange); }
   label.upload { flex-wrap:wrap; margin-top:8px; font-weight:600; }
   ul.files { margin:6px 0 0; padding-left:20px; font-size:14px; }
   ul.files button { all:unset; cursor:pointer; margin-left:8px; color:var(--orange); font-weight:700; }
@@ -102,6 +106,7 @@
     h1 { font-size:22px; }
     label { min-height:44px; }
     label.field { grid-template-columns:1fr; gap:2px; }
+    label.box { margin-left:0; }
     button { width:100%; padding:14px; }
     .hero { justify-content:center; } /* stacked on phones: keep centered */
     .end-logo img { width:84px; }
@@ -137,7 +142,7 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v10-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
 // shows what they typed as a clickable link under the line (textContent/href only, so typing can't inject HTML)
 function livelink(input, kind) {
@@ -168,16 +173,17 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v10-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
   const qs = document.getElementById('qs');
   let i = 0; // question order = entry order in the Google Form
   let into = null; // group box that later questions go inside (until the next section/group)
-  for (const m of src.matchAll(/^\s*(section|heading|group|field|link|ifYes|lines|note|explain|para|text|box|upload|choice|checks)\('([^']*)'(?:,\s*'([^']*)')?(?:,\s*\[([\s\S]*?)\])?(?:,\s*(\d+))?\);/gm)) {
+  for (const m of src.matchAll(/^\s*(section|heading|group|field|link|ifYes|lines|note|colors|explain|para|text|box|upload|choice|checks)\('([^']*)'(?:,\s*'([^']*)')?(?:,\s*\[([\s\S]*?)\])?(?:,\s*(\d+))?\)(\.setRequired\(false\))?;/gm)) {
+    const opt = !!m[6]; // .setRequired(false) in the script: optional, no star
     // box: one optional tick box under the question above, no card of its own
-    if (m[1] === 'box') { const l = document.createElement('label'); const b = document.createElement('input'); b.type = 'checkbox'; b.value = m[3]; b.dataset.i = i++; l.append(b, m[3]); qs.lastChild.append(l); continue; }
+    if (m[1] === 'box') { const l = document.createElement('label'); const b = document.createElement('input'); b.type = 'checkbox'; b.value = m[3]; b.dataset.i = i++; l.className = 'box'; l.append(b, m[3]); qs.lastChild.append(l); continue; }
     // upload: file box under the question above. Not a Google Form question, so no entry number (i)
     if (m[1] === 'upload') { const l = document.createElement('label'); const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = 'image/*,.pdf'; l.append(m[2], f); l.className = 'upload'; qs.lastChild.append(l); if (m[3]) { const ex = document.createElement('div'); ex.className = 'ex note'; ex.textContent = m[3]; ex.innerHTML = ex.innerHTML.replace('DIYSEO.support@gmail.com', '<a href="mailto:DIYSEO.support@gmail.com">DIYSEO.support@gmail.com</a>'); qs.lastChild.append(ex); } continue; }
     // field / link / ifYes: a line inside the box above (field required, link optional, ifYes shown only after Yes)
@@ -191,42 +197,66 @@ fetch('intake-form-google.gs').then(r => r.text()).then(src => {
       }
       continue;
     }
-    // explain: under each option ticked in the question above, a write-in space + upload; joined into one answer
+    // explain: under each option ticked in the question above, an upload (Customer reviews: a link line too); joined into one answer
     if (m[1] === 'explain') {
       const prev = (into || qs).lastChild, all = document.createElement('textarea'); all.hidden = true; all.dataset.i = i++;
       const ex = document.createElement('div'); ex.className = 'ex note'; ex.textContent = m[2] + ' ' + (m[3] || ''); prev.append(all, ex);
       prev.querySelectorAll('.opts input[type=checkbox]').forEach(box => {
         const d = document.createElement('div'); d.className = 'explain'; d.hidden = true; d.dataset.name = box.value;
         const name = document.createElement('strong'); name.textContent = box.value;
-        const t = document.createElement('textarea'); t.rows = 3; t.placeholder = 'What should it show or say?';
         const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = 'image/*,.pdf';
-        d.append(name, t, f); prev.append(d);
-        box.addEventListener('change', () => { d.hidden = !box.checked; t.required = box.checked; });
+        d.append(name); prev.append(d);
+        if (box.value === 'Customer reviews') { const t = document.createElement('input'); t.type = 'text'; t.placeholder = 'Link to your reviews, e.g. your Google or Yelp page'; d.append(t); livelink(t, 'url'); }
+        d.append(f);
+        box.addEventListener('change', () => d.hidden = !box.checked);
       });
-      const join = () => all.value = [...prev.querySelectorAll('.explain:not([hidden])')].map(d => d.dataset.name + ': ' + d.querySelector('textarea').value.trim()).join('\n\n');
-      prev.addEventListener('input', join); prev.addEventListener('change', join);
+      // never blank while something is ticked: the Google Form answer is required
+      const join = () => all.value = [...prev.querySelectorAll('.explain:not([hidden])')].map(d => {
+        const t = d.querySelector('input[type=text]'), n = d.querySelector('input[type=file]').files.length;
+        return d.dataset.name + ': ' + [t && t.value.trim(), n ? n + ' file(s) in the upload folder' : 'no files'].filter(Boolean).join(', ');
+      }).join('\n');
+      prev.addEventListener('input', join); prev.addEventListener('change', join); prev.addEventListener('click', join); // click: × removes a file without a change event
       continue;
     }
     const head = m[1] === 'section' || m[1] === 'heading' || m[1] === 'group';
     const sub = into && !head;
     const card = document.createElement('div'); card.className = sub ? 'sub' : 'card';
     const q = document.createElement('div'); q.className = m[1] === 'heading' ? 'q section heading' : head ? 'q section' + (m[1] === 'section' ? ' req' : '') : sub ? 'q sub' : 'q'; q.textContent = m[2]; card.append(q);
+    if (opt) q.classList.add('optional');
     if (head) { into = m[1] === 'group' ? card : null; qs.append(card); continue; } // a header, not a question: no entry number
     if (m[3]) { const ex = document.createElement('div'); ex.className = 'ex'; ex.textContent = m[3]; ex.innerHTML = ex.innerHTML.replace(/https?:\/\/[^\s,]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`); card.append(ex); } // web addresses in examples are clickable
     // lines: write-in lines (5 unless a count is given); a hidden box (the real answer) gets them joined, one per line
     if (m[1] === 'lines') {
       const t = document.createElement('textarea'); t.hidden = true; t.dataset.i = i; card.append(t);
-      for (let k = 0; k < (+m[5] || 5); k++) { const l = document.createElement('input'); l.type = 'text'; l.className = 'line'; l.required = k === 0; card.append(l); }
+      for (let k = 0; k < (+m[5] || 5); k++) { const l = document.createElement('input'); l.type = 'text'; l.className = 'line'; l.required = k === 0 && !opt; card.append(l); }
       card.addEventListener('input', () => t.value = [...card.querySelectorAll('.line')].map(l => l.value.trim()).filter(Boolean).join('\n'));
     }
     else if (m[1] === 'note') { const t = document.createElement('textarea'); t.dataset.i = i; card.append(t); q.classList.add('optional'); }
+    // colors: 5 rows of color picker + hex box, then a font line; joined into one optional answer
+    else if (m[1] === 'colors') {
+      const t = document.createElement('textarea'); t.hidden = true; t.dataset.i = i; card.append(t); q.classList.add('optional');
+      for (let k = 1; k <= 5; k++) {
+        const l = document.createElement('label'); l.className = 'color';
+        const p = document.createElement('input'); p.type = 'color'; p.setAttribute('aria-label', 'Pick color ' + k);
+        const h = document.createElement('input'); h.type = 'text'; h.className = 'hex'; h.placeholder = 'Color ' + k + ', e.g. #385873';
+        h.pattern = '#?[0-9a-fA-F]{6}'; h.title = 'A hex code: # and 6 letters or numbers, e.g. #385873'; h.setAttribute('aria-label', 'Hex code ' + k);
+        p.addEventListener('input', () => h.value = p.value); // picker fills the box; a valid typed code moves the picker
+        h.addEventListener('input', () => { const v = '#' + h.value.trim().replace(/^#/, ''); if (/^#[0-9a-f]{6}$/i.test(v)) p.value = v; });
+        l.append(p, h); card.append(l);
+      }
+      const font = row(card, 'Font names');
+      card.addEventListener('input', () => {
+        const c = [...card.querySelectorAll('.hex')].map(h => h.value.trim()).filter(Boolean);
+        t.value = [c.length && 'Colors: ' + c.join(', '), font.value.trim() && 'Fonts: ' + font.value.trim()].filter(Boolean).join('\n');
+      });
+    }
     else if (m[1] === 'para') { const t = document.createElement('textarea'); t.required = true; t.dataset.i = i; card.append(t); }
-    else if (m[1] !== 'choice' && m[1] !== 'checks') { const t = document.createElement('input'); t.type = 'text'; t.required = m[1] === 'text'; t.dataset.i = i; card.append(t); }
+    else if (m[1] !== 'choice' && m[1] !== 'checks') { const t = document.createElement('input'); t.type = 'text'; t.required = m[1] === 'text' && !opt; t.dataset.i = i; card.append(t); }
     else {
-      const opts = document.createElement('div'); opts.className = m[4].match(/'[^']*'/g).length < 5 ? 'opts list' : 'opts'; opts.dataset.req = ''; card.append(opts);
+      const opts = document.createElement('div'); opts.className = m[4].match(/'[^']*'/g).length < 5 ? 'opts list' : 'opts'; if (!opt) opts.dataset.req = ''; card.append(opts);
       for (const [, opt] of m[4].matchAll(/'([^']*)'/g)) {
         const l = document.createElement('label'); const r = document.createElement('input');
-        r.type = m[1] === 'checks' ? 'checkbox' : 'radio'; r.name = m[2]; r.value = opt; r.required = r.type === 'radio'; r.dataset.i = i; l.append(r, opt); opts.append(l);
+        r.type = m[1] === 'checks' ? 'checkbox' : 'radio'; r.name = m[2]; r.value = opt; r.required = r.type === 'radio' && !opt; r.dataset.i = i; l.append(r, opt); opts.append(l);
         // write-in box: typing in it ticks Other, and it's required while Other is ticked
         if (opt === 'Other') { const t = document.createElement('input'); t.type = 'text'; t.className = 'other'; l.append(':', t); t.addEventListener('focus', () => { if (!r.disabled && !r.checked) r.click(); }); }
       }
@@ -240,6 +270,8 @@ fetch('intake-form-google.gs').then(r => r.text()).then(src => {
     }
     (sub ? into : qs).append(card); i++;
   }
+  // last Google Form entry: the Drive folder link for this client's uploads (filled on submit, not shown)
+  const up = document.createElement('textarea'); up.hidden = true; up.id = 'upfolder'; up.dataset.i = i; qs.after(up);
   // email (collected by Google, not a question) is a line right after Phone; then number every card
   const phone = [...qs.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Phone');
   const email = row(phone.parentNode, 'Email', '', 'email');
@@ -269,15 +301,45 @@ fetch('intake-form-google.gs').then(r => r.text()).then(src => {
   thanks = unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 });
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line intake-form-google.gs logs.
-const FORM = { action: '', entries: [] };
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v10-intake-form-google.gs logs.
+// upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
+const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
+  entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
+  upload: 'https://script.google.com/macros/s/AKfycbx7nRPuYlfxiubEJWjsiwMWBQETicdJyANAD2qFriovJ7uK_GogwahywZIJk9_eSi9q/exec' };
+const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script's doPost
+const sent = new Set(); let dir = ''; // a retry after a failed upload skips files already saved, into the same folder
 let thanks = '';
-document.getElementById('f').addEventListener('submit', e => {
+document.getElementById('f').addEventListener('submit', async e => {
   e.preventDefault();
   // browsers can't require "at least one" checkbox, so check those groups here
   const empty = [...document.querySelectorAll('.opts[data-req]')].find(o => !o.querySelector(':checked'));
   if (empty) { empty.closest('.card').firstChild.click(); empty.scrollIntoView({ block: 'center' }); return alert('Please pick at least one option for: ' + empty.parentNode.querySelector('.q').textContent); }
   if (!FORM.action) return alert('This form is not connected yet. Please call or email us instead.');
+  // files go to Drive first, one request each; the folder link is sent as the last answer
+  const files = [...document.querySelectorAll('input[type=file]')].flatMap(f => [...f.files]);
+  if (files.length > MAX_FILES || files.some(f => f.size > MAX_BYTES)) return alert('Please send up to 20 files, each under 10 MB. Email any extras to DIYSEO.support@gmail.com');
+  const btn = e.submitter || e.target.querySelector('button');
+  if (files.length) {
+    if (!FORM.upload) return alert('File uploads are not connected yet. Please remove your files and email them to DIYSEO.support@gmail.com');
+    const name = [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Business name').querySelector('input').value.trim();
+    dir ||= name + ' - ' + new Date().toISOString().slice(0, 10) + ' - ' + Math.random().toString(36).slice(2, 6);
+    btn.disabled = true;
+    try {
+      for (const [k, file] of files.entries()) {
+        if (sent.has(file)) continue;
+        btn.textContent = `Uploading file ${k + 1} of ${files.length}...`;
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
+        // text/plain body: no CORS preflight, which Apps Script can't answer
+        const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: dir, name: file.name, type: file.type, data }) }).then(r => r.json());
+        if (res.error) throw new Error(file.name + ': ' + res.error);
+        sent.add(file); document.getElementById('upfolder').value = res.folder;
+      }
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Submit';
+      return alert('Could not upload your files (' + err.message + '). Please try again, or email them to DIYSEO.support@gmail.com');
+    }
+    btn.textContent = 'Sending...';
+  }
   const body = new URLSearchParams({ emailAddress: e.target.emailAddress.value });
   document.querySelectorAll('textarea[data-i], input[type=text][data-i], input[data-i]:checked').forEach(v => {
     const id = FORM.entries[v.dataset.i];
@@ -289,7 +351,7 @@ document.getElementById('f').addEventListener('submit', e => {
   fetch(FORM.action, { method: 'POST', mode: 'no-cors', body }).then(() => {
     e.target.outerHTML = `<div class="card"><h1>Thank you</h1><p>${thanks}</p></div>`;
     scrollTo(0, 0);
-  }, () => alert('Could not send. Please check your connection and try again.'));
+  }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
 });
 
 // footer: spread the name and title so their last letter ends right under the 7 of 941.500.3707
