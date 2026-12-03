@@ -204,6 +204,8 @@ function createDiyseoForm() {
 
   // emails each person a thank-you with a "send more photos" ask, every time the form is submitted
   ScriptApp.newTrigger('sendConfirmation').forForm(form).onFormSubmit().create();
+  // makes each new row's email clickable
+  ScriptApp.newTrigger('linkContact').forSpreadsheet(sheet).onFormSubmit().create();
 }
 
 // Runs on each submission (trigger above). Sent from the account that ran the script.
@@ -214,16 +216,95 @@ function sendConfirmation(e) {
   const cache = CacheService.getScriptCache(), seen = 'sent:' + to.toLowerCase();
   if (cache.get(seen) || !underDailyCap('emails', MAX_EMAILS_PER_DAY)) return;
   cache.put(seen, '1', 21600); // 6 hours, the longest CacheService keeps anything
-  MailApp.sendEmail({
-    to: to,
-    subject: 'We got your website intake form',
-    body: 'Thanks! We got your answers and will reply within 24 hours.\n\n' +
-      'HAVE MORE PHOTOS? Reply to this email with them attached.\n' +
-      'Storefront, inside, products, your team, happy customers: the more the better.\n' +
-      'Clear, bright, in-focus photos work best. Phone photos are fine: take them in daylight, hold steady, ' +
-      'no filters, and send the full-size file (not a screenshot).\n\n' +
-      'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com',
+  MailApp.sendEmail(Object.assign({ to: to }, confirmationEmail(e.response)));
+}
+
+// Sends the thank-you email for the newest response to you, skipping the caps. Run it to preview the email.
+function testConfirmation() {
+  MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, confirmationEmail(liveForm().getResponses().pop())));
+}
+
+// The thank-you email: plain text for old mail apps, branded HTML (logo, their answers) for the rest.
+function confirmationEmail(response) {
+  const answers = response.getItemResponses()
+    .map(r => [r.getItem().getTitle(), [].concat(r.getResponse()).join(', ').trim()])
+    .filter(([q, a]) => a && q !== 'Uploaded files'); // the client can't open your Drive folder
+  const get = q => (answers.find(([t]) => t === q) || [])[1] || '';
+  return {
+    subject: 'We got your website form' + (get('Business name') ? ', ' + get('Business name') : ''),
+    body: 'Thanks! We got your answers. We\'ll reply within 24 hours.\n\n' +
+      'QUESTIONS, PHOTOS OR FILES? Just reply to this email. Ask us anything, or attach more photos and files. Real photos only, please: no AI-generated images.\n\n' +
+      'SAVE OUR CONTACT INFO: https://diyseosupport.github.io/intake-form/DIYSEO.vcf\n\n' +
+      'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
+    htmlBody: confirmationHtml(get('Contact name'), answers),
+  };
+}
+
+// Brand colors only (#446386 blue, #1c2d3d navy, #f6efd9 cream, #dc763a orange) and brand fonts: Gmail on the web
+// has Google Sans, phones have Roboto, Apple Mail loads Inter. Tables for layout: the only thing every mail app lays out the same.
+// Answers are escaped: clients typed them.
+function confirmationHtml(contact, answers) {
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const font = "font-family:'Google Sans',Inter,Roboto,Arial,sans-serif;";
+  const h2 = 'color:#446386;font-size:19px;font-weight:700;margin:0 0 8px;';
+  const rows = answers.map(([q, a]) => '<tr><td style="padding:10px 12px 10px 0;border-bottom:1px dotted #446386;vertical-align:top;color:#446386;font-weight:600;width:42%">' +
+    esc(q) + '</td><td style="padding:10px 0;border-bottom:1px dotted #446386;vertical-align:top">' + esc(a).replace(/\n/g, '<br>') + '</td></tr>').join('');
+  return '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#446386;' + font + '"><tr><td align="center" style="padding:28px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f6efd9;border-radius:14px;overflow:hidden;color:#1c2d3d;font-size:16px;line-height:1.55">' +
+    // header: logo, then the orange bar from the form header
+    '<tr><td align="center" style="padding:28px 24px 20px"><a href="https://diyseosupport.github.io"><img src="https://diyseosupport.github.io/intake-form/logo-small.gif" width="120" height="120" alt="DIYSEO" style="display:block;border:0"></a></td></tr>' +
+    '<tr><td style="height:5px;background:#dc763a;font-size:0;line-height:0">&nbsp;</td></tr>' +
+    '<tr><td style="padding:28px 28px 8px">' +
+    '<h1 style="color:#446386;font-size:28px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Thanks' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
+    '<p style="margin:0 0 24px;font-size:17px">We got your answers. We\'ll reply within <b>24 hours</b>.</p>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px"><tr><td style="border-left:5px solid #dc763a;padding:4px 0 4px 16px">' +
+    '<h2 style="' + h2 + '">Questions, photos or files?</h2>' +
+    '<p style="margin:0">Just reply to this email. Ask us anything, or attach more photos and files. Real photos only, please: no AI-generated images.</p>' +
+    '</td></tr></table>' +
+    '<h2 style="' + h2 + '">Save our contact info</h2>' +
+    '<p style="margin:0 0 14px">So our replies never land in spam, add us to your contacts.</p>' +
+    // the card lives on the site (~/DIYSEO branding/DIYSEO.vcf, copied to the intake-form repo)
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr><td style="background:#446386;border-radius:6px">' +
+    '<a href="https://diyseosupport.github.io/intake-form/DIYSEO.vcf" style="display:inline-block;padding:12px 22px;color:#f6efd9;font-weight:700;text-decoration:none">Save DIYSEO to my contacts</a></td></tr></table>' +
+    '<p style="margin:0 0 28px;font-size:14px"><b style="color:#dc763a">Phone:</b> tap it, then Add or Save. <b style="color:#dc763a">Computer:</b> open the download (Apple) or import it at contacts.google.com (Google).</p>' +
+    '<h2 style="' + h2 + '">Your answers</h2>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-top:1px dotted #446386">' + rows + '</table>' +
+    '</td></tr>' +
+    // slogan in its brand colors, as on the form page and slogan.png
+    // centered as a block, lines left-aligned with each other
+    '<tr><td align="center" style="padding:32px 24px 28px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="left" style="font-size:26px;font-weight:800;letter-spacing:-.8px;line-height:1.15">' +
+    '<span style="color:#dc763a">No budget.</span><br><span style="color:#446386">No tech skills.</span><br><span style="color:#1c2d3d">No problem.</span></td></tr></table></td></tr>' +
+    '<tr><td align="center" style="background:#1c2d3d;color:#f6efd9;padding:20px 24px;font-size:14px;line-height:1.7">' +
+    '<b>Diana M. Leff</b>, owner/operator · DIYSEO<br>' +
+    'Call/Text: <a href="tel:+19415003707" style="color:#f6efd9">941.500.3707</a> · <a href="mailto:DIYSEO.support@gmail.com" style="color:#f6efd9">DIYSEO.support@gmail.com</a>' +
+    '</td></tr></table></td></tr></table>';
+}
+
+// Sheet trigger: makes the new row's email open a new email. (Sheets refuses tel: links, so phone stays plain text.)
+function linkContact(e) {
+  const sh = e.range.getSheet(), row = e.range.getRow();
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  [['Email Address', v => 'mailto:' + v]].forEach(([title, href]) => {
+    const col = head.indexOf(title) + 1;
+    if (!col) return;
+    const cell = sh.getRange(row, col), v = String(cell.getValue()).trim(), url = v && href(v);
+    if (!url) return;
+    try {
+      cell.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).setLinkUrl(url).build());
+    } catch (err) {
+      Logger.log(title + ' link refused: ' + err.message);
+    }
   });
+}
+
+// The live form (found by its published ID), for the one-off functions below.
+function liveForm() {
+  for (const files = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS); files.hasNext();) {
+    const f = FormApp.openById(files.next().getId());
+    if (f.getPublishedUrl().includes('1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1')) return f;
+  }
+  throw new Error('Live form not found');
 }
 
 // Web app (see top): the web page posts each uploaded file here, one per request, and gets the folder link back.
@@ -255,12 +336,12 @@ function doPost(e) {
 // Applies this version's question changes to the live form instead of making a new one, so its entry IDs
 // stay and the web page keeps working. Safe to run twice. After pasting: pick syncLiveForm > Run.
 function syncLiveForm() {
-  let form;
-  for (const files = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS); files.hasNext() && !form;) {
-    const f = FormApp.openById(files.next().getId());
-    if (f.getPublishedUrl().includes('1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1')) form = f;
-  }
-  if (!form) throw new Error('Live form not found');
+  const form = liveForm();
+  // clickable email in the Sheet: trigger for new rows (once), and link the rows already there
+  const ss = SpreadsheetApp.openById(form.getDestinationId()), sh = ss.getSheets()[0];
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'linkContact'))
+    ScriptApp.newTrigger('linkContact').forSpreadsheet(ss).onFormSubmit().create();
+  for (let r = 2; r <= sh.getLastRow(); r++) linkContact({ range: sh.getRange(r, 1) });
   const find = start => form.getItems().find(it => it.getTitle().startsWith(start));
   const typed = it => ({ TEXT: 'asTextItem', PARAGRAPH_TEXT: 'asParagraphTextItem', CHECKBOX: 'asCheckboxItem', MULTIPLE_CHOICE: 'asMultipleChoiceItem' })[String(it.getType())];
 
