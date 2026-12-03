@@ -24,7 +24,7 @@ function createDiyseoForm() {
     // tells you who sent each response, without adding a question. Responder input (not Verified)
     // so the web page at diyseosupport.github.io/intake-form can submit into this form.
     .setEmailCollectionType(FormApp.EmailCollectionType.RESPONDER_INPUT)
-    .setConfirmationMessage('Thanks! We got your answers and will reply within 24 hours. Have more photos? Watch for our email and reply to it with them attached.');
+    .setConfirmationMessage('Thanks! We got your answers, and we’re excited to start building your website. We’ll be in touch throughout the design process. Have more photos? Watch for our email and reply to it with them attached.');
 
   // ex = example shown in small grey text under the question. 
   let n = 0, inGroup = false;
@@ -122,8 +122,8 @@ function createDiyseoForm() {
   text('Do you have a slogan or catchy line?',
     'e.g. "Your table is always ready" or "We show up when we say we will"').setRequired(false);
   colors('What are your brand colors and fonts?',
-    'Optional. Hex codes look like #385873. No codes? Pick the closest color by eye.');
-  upload('Upload your logo, brand sheet, or style guide', 'Optional. A file that shows your colors and fonts helps us match them exactly.');
+    'Hex codes look like #385873. No codes? Pick the closest color by eye.');
+  upload('Upload your logo, brand sheet, or style guide', 'A file that shows your colors and fonts helps us match them exactly.');
   checks('Which of these photos and files can you send us? Pick all you have.', [
     'Logo',
     'Outside of your business',
@@ -136,7 +136,7 @@ function createDiyseoForm() {
     'None yet, use placeholder photos',
     'Other',
   ]).setRequired(false);
-  upload('Upload your photos, logo, or other files', 'Optional. Clear, bright, in-focus photos work best. Phone photos are fine: take them in daylight, hold steady, no filters, and send the full-size file (not a screenshot). Or email them to DIYSEO.support@gmail.com');
+  upload('Upload your photos, logo, or other files', 'Real photos only: no AI-generated images, screenshots or filters. Phone photos are fine: take them in daylight, hold steady, and send the full-size file. Or email them to DIYSEO.support@gmail.com');
   choice('Do you prefer a primarily dark or light website?', [
     'Dark',
     'Light',
@@ -166,13 +166,13 @@ function createDiyseoForm() {
     'Other',
   ]);
   explain('Upload a file or photo for each one you picked.',
-    'Optional. A quality image we can use for inspiration or put on your site works best.');
+    'A quality image we can use for inspiration or put on your site works best.');
   note('About us: tell us your story.',
-    'Optional. e.g. how you got started, who runs it, what you care about');
+    'e.g. how you got started, who runs it, what you care about');
   note('Is there anything we should NOT include on your website?',
-    'Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
+    'e.g. no prices, no staff photos, no pop-ups, a color you dislike');
   note('Is there something we missed? Explain your vision.',
-    'Optional. e.g. "I want it to feel like walking into the shop", a feature you have in mind, or anything else');
+    'e.g. "I want it to feel like walking into the shop", a feature you have in mind, or anything else');
 
   // last entry: the web page fills it with the client's Drive upload folder link (not shown on the page)
   form.addTextItem().setTitle('Uploaded files').setHelpText('Drive folder link, filled in by the web page');
@@ -236,13 +236,14 @@ function confirmationEmail(form, response) {
     .map(it => [it.getTitle(), given[it.getId()] || '—']);
   const get = q => given[(form.getItems().find(it => it.getTitle() === q) || { getId: () => 0 }).getId()] || '';
   const business = get('Business name');
+  const site = business ? 'the ' + business + ' website' : 'your website';
   return {
     subject: 'We got your website form' + (business ? ', ' + business : ''),
-    body: 'Thanks! We got your answers. We\'ll reply within 24 hours. A copy of your answers is attached (PDF).\n\n' +
+    body: 'Thanks! We got your answers, and we\'re excited to start building ' + site + '! We\'ll be in touch throughout the design process. A copy of your answers is attached (PDF).\n\n' +
       'QUESTIONS? Just reply to this email.\n\n' +
-      'SAVE OUR CONTACT INFO: https://diyseosupport.github.io/intake-form/DIYSEO.vcf\n\n' +
+      'SAVE US TO YOUR CONTACTS so our emails don\'t land in spam: https://diyseosupport.github.io/intake-form/DIYSEO.vcf\n\n' +
       'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
-    htmlBody: confirmationHtml(get('Contact name')),
+    htmlBody: confirmationHtml(get('Contact name'), site),
     // the answers go in a PDF so the email stays short on phones
     attachments: [HtmlService.createHtmlOutput(answersHtml(business, answers)).getAs('application/pdf')
       .setName((business ? business.replace(/[\\/:*?"<>|]/g, '') + ' - ' : '') + 'DIYSEO website form answers.pdf')],
@@ -252,7 +253,7 @@ function confirmationEmail(form, response) {
 // Brand colors only (#446386 blue, #1c2d3d navy, #f6efd9 cream, #dc763a orange) and brand fonts: Gmail on the web
 // has Google Sans, phones have Roboto, Apple Mail loads Inter. Tables for layout: the only thing every mail app lays out the same.
 // Answers are escaped: clients typed them.
-function confirmationHtml(contact) {
+function confirmationHtml(contact, site) {
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const font = "font-family:'Google Sans',Inter,Roboto,Arial,sans-serif;";
   return '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">' +
@@ -263,16 +264,17 @@ function confirmationHtml(contact) {
     '<tr><td style="height:4px;background:#dc763a;font-size:0;line-height:0">&nbsp;</td></tr>' +
     '<tr><td style="padding:20px 22px 4px">' +
     '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Thanks' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
-    '<p style="margin:0 0 16px">We got your answers. We\'ll reply within <b>24 hours</b>. A copy of your answers is attached as a PDF.</p>' +
+    '<p style="margin:0 0 16px">We got your answers, and we\'re excited to start building ' + esc(site) + '! We\'ll be in touch throughout the design process. A copy of your answers is attached as a PDF.</p>' +
     '<p style="margin:0 0 18px;border-left:4px solid #dc763a;padding:2px 0 2px 12px"><b style="color:#446386">Questions?</b> Just reply to this email.</p>' +
+    '<p style="margin:0 0 8px">Save us to your contacts so our emails don\'t land in spam.</p>' +
     // the card lives on the site (~/DIYSEO branding/DIYSEO.vcf, copied to the intake-form repo)
-    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 6px"><tr><td style="background:#446386;border-radius:6px">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 4px"><tr><td style="background:#446386;border-radius:6px">' +
     '<a href="https://diyseosupport.github.io/intake-form/DIYSEO.vcf" style="display:inline-block;padding:11px 20px;color:#f6efd9;font-weight:700;text-decoration:none">Save DIYSEO to your contacts</a></td></tr></table>' +
-    '<p style="margin:0;font-size:13px">So our replies never land in spam. Phone: tap, then Add. Computer: open the download, or import it at contacts.google.com.</p>' +
     '</td></tr>' +
-    // centered as a block, lines left-aligned with each other
-    '<tr><td align="center" style="padding:20px 20px 18px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="left" style="font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1.15">' +
-    '<span style="color:#dc763a">No budget.</span><br><span style="color:#446386">No tech skills.</span><br><span style="color:#1c2d3d">No problem.</span></td></tr></table></td></tr>' +
+    // Gmail's dark mode darkens background colors but not background images, so the slogan keeps a cream backdrop
+    // the slogan is a picture (~/DIYSEO branding/slogan-email.png) because dark mode recolors text but never images
+    '<tr><td align="center" style="padding:20px 20px 18px;background-image:linear-gradient(#f6efd9,#f6efd9)">' +
+    '<img src="https://diyseosupport.github.io/intake-form/slogan-email.png" width="146" height="77" alt="No budget. No tech skills. No problem." style="display:block;border:0"></td></tr>' +
     '<tr><td align="center" style="background:#1c2d3d;color:#f6efd9;padding:14px 18px;font-size:13px;line-height:1.6">' +
     '<b>Diana M. Leff</b>, owner/operator · DIYSEO<br>' +
     'Call/Text: <a href="tel:+19415003707" style="color:#f6efd9">941.500.3707</a> · <a href="mailto:DIYSEO.support@gmail.com" style="color:#f6efd9">DIYSEO.support@gmail.com</a>' +
@@ -351,6 +353,7 @@ function doPost(e) {
 // stay and the web page keeps working. Safe to run twice. After pasting: pick syncLiveForm > Run.
 function syncLiveForm() {
   const form = liveForm();
+  form.setConfirmationMessage('Thanks! We got your answers, and we’re excited to start building your website. We’ll be in touch throughout the design process. Have more photos? Watch for our email and reply to it with them attached.');
   // clickable email in the Sheet: trigger for new rows (once), and link the rows already there
   const ss = SpreadsheetApp.openById(form.getDestinationId()), sh = ss.getSheets()[0];
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'linkContact'))
@@ -362,14 +365,14 @@ function syncLiveForm() {
   ['What local towns', 'When customers look you up', 'Your vision'].forEach(t => { const it = find(t); if (it) form.deleteItem(it); });
   [['Do you want a dark or light website?', 'Do you prefer a primarily dark or light website?'],
    ['Are there other business websites', 'Are there other business websites you really like? Paste up to 2 links.', 'e.g. www.example.com, I like how it shows the menu'],
-   ['Tell us about each one you picked.', 'Upload a file or photo for each one you picked.', 'Optional. A quality image we can use for inspiration or put on your site works best.'],
+   ['Tell us about each one you picked.', 'Upload a file or photo for each one you picked.', 'A quality image we can use for inspiration or put on your site works best.'],
   ].forEach(([from, title, help]) => { const it = find(from); if (it) { it.setTitle(title); if (help) it.setHelpText(help); } });
   ['Do you have a slogan', 'Which of these photos', 'Are there other business websites'].forEach(t => { const it = find(t); if (it) it[typed(it)]().setRequired(false); });
 
   let not = find('Is there anything we should NOT include');
   if (!not) {
     not = form.addParagraphTextItem().setTitle('Is there anything we should NOT include on your website?')
-      .setHelpText('Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
+      .setHelpText('e.g. no prices, no staff photos, no pop-ups, a color you dislike');
     form.moveItem(not.getIndex(), find('Is there something we missed').getIndex());
   }
   if (!find('What are your business hours?')) {
