@@ -128,7 +128,7 @@
 <main>
   <div class="hero"><a href="https://diyseosupport.github.io/" aria-label="DIYSEO home"><img class="screen-only" src="form-header-logo.webp?v=12" alt="DIYSEO"><img class="print-only" src="form-header-logo.png?v=12" alt="DIYSEO"></a>
     <div class="slogan"><span class="orange">No budget.</span><br><span class="blue">No tech skills.</span><br>No problem.</div></div>
-  <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div></div>
+  <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div><p class="ex note">Your answers and files save on this device as you go. Come back anytime to finish.</p></div>
   <form id="f">
   <div id="qs"></div>
   <!-- animated on screen, static (arrow pointing right way) when printed -->
@@ -161,6 +161,15 @@ function livelink(input) {
     a.hidden = !href;
     if (href) { a.href = href; a.textContent = v; a.target = '_blank'; a.rel = 'noopener'; }
   });
+}
+// saved answers and picked files live in this browser (IndexedDB, because it can hold files)
+// shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script
+function store(fn) {
+  try {
+    const req = indexedDB.open('intake-v27', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('s');
+    req.onsuccess = () => { const tx = req.result.transaction('s', 'readwrite'); tx.oncomplete = () => req.result.close(); fn(tx.objectStore('s')); };
+  } catch (err) {} // storage blocked (some private windows): the form still works, just without saving
 }
 // social icons, shown left of the label, in each brand's own colors (Other stays brand blue)
 const TT = '<path d="M16 3c.3 2 1.6 3.4 3.5 3.6v2.6c-1.3 0-2.5-.4-3.5-1.1v6.4A5 5 0 1 1 11 9.6v2.7a2.4 2.4 0 1 0 2.4 2.4V3z"';
@@ -329,7 +338,27 @@ fetch('v27-intake-form-google.gs').then(r => r.text()).then(src => {
       x.onclick = () => { keep.items.remove(k); show(); }; li.append(file.name, x); return li; })); };
     f.addEventListener('change', () => { const added = [...f.files]; added.forEach(file => [...keep.files].some(o => o.name === file.name && o.size === file.size) || keep.items.add(file)); show(); });
   });
-  thanks = unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
+  // save as they go, so they can stop and come back; upfolder is left out (a new one is made on submit)
+  const form = document.getElementById('f');
+  const ctrls = [...form.querySelectorAll('input:not([type=file]), select, textarea:not(#upfolder)')], boxes = [...form.querySelectorAll('input[type=file]')];
+  const tick = c => c.type === 'checkbox' || c.type === 'radio';
+  const fire = (c, ...types) => types.forEach(t => c.dispatchEvent(new Event(t, { bubbles: true })));
+  let wait;
+  const saveValues = () => { clearTimeout(wait); wait = setTimeout(() => store(s => s.put(ctrls.map(c => tick(c) ? c.checked : c.value), 'values')), 300); };
+  const saveFiles = () => store(s => s.put(boxes.map(b => [...b.files]), 'files'));
+  form.addEventListener('input', saveValues); form.addEventListener('change', saveValues);
+  form.addEventListener('change', e => e.target.type === 'file' && saveFiles());
+  form.addEventListener('click', e => e.target.closest('.files') && saveFiles()); // × removes a file without a change event
+  // restore: set each saved answer, then fire its events so the joined answers, Yes/Other/Closed rows and file lists rebuild
+  store(s => {
+    const v = s.get('values'), fl = s.get('files');
+    v.onsuccess = () => (v.result || []).forEach((x, k) => { const c = ctrls[k]; if (!c) return; tick(c) ? c.checked = x : c.value = x; fire(c, 'input', 'change'); });
+    fl.onsuccess = () => (fl.result || []).forEach((list, k) => {
+      if (!boxes[k] || !list.length) return;
+      const dt = new DataTransfer(); list.forEach(file => dt.items.add(file)); boxes[k].files = dt.files; fire(boxes[k], 'change');
+    });
+  });
+  thanks =unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 });
 
 // Sends answers into the Google Form. Fill in from the "Web page hookup" line v27-intake-form-google.gs logs.
@@ -380,6 +409,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   });
   // no-cors: Google won't let us read the reply, so we can't confirm it landed. Check the Sheet.
   fetch(FORM.action, { method: 'POST', mode: 'no-cors', body }).then(() => {
+    store(s => s.clear());
     e.target.outerHTML = `<div class="card"><h1>Thank you</h1><p>${thanks}</p></div>`;
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
