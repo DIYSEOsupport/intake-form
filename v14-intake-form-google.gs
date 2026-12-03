@@ -38,6 +38,9 @@ function createDiyseoForm() {
   // colors: one optional long-answer box in the Google Form; the web page shows 5 color pickers with hex boxes
   // and a font line, and sends them joined ("Colors: #385873, ...\nFonts: ...")
   const colors = note;
+  // hours: one required long-answer box in the Google Form; the web page shows a row per day (open, close, Closed)
+  // and a notes line, and sends them joined ("Mon: 9:00 AM – 5:00 PM ... Sun: Closed")
+  const hours = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);
   const para = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true); // long answer
   const text = (q, ex) => form.addTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);           // short answer
   // boxes: a numbered header, then its lines (not numbered). field = required line, link = optional line,
@@ -75,6 +78,8 @@ function createDiyseoForm() {
   field('City');
   field('State');
   field('ZIP');
+  hours('What are your business hours?',
+    'Pick open and close times, or tick Closed. Closing after midnight is fine.');
   choice('Do you already own a website address (domain name)?', [
     'Yes',
     'No',
@@ -199,22 +204,101 @@ function createDiyseoForm() {
 
   // emails each person a thank-you with a "send more photos" ask, every time the form is submitted
   ScriptApp.newTrigger('sendConfirmation').forForm(form).onFormSubmit().create();
+  // makes each new row's email clickable
+  ScriptApp.newTrigger('linkContact').forSpreadsheet(sheet).onFormSubmit().create();
 }
 
 // Runs on each submission (trigger above). Sent from the account that ran the script.
 function sendConfirmation(e) {
   const to = e.response.getRespondentEmail();
   if (!to) return;
-  MailApp.sendEmail({
-    to: to,
-    subject: 'We got your website intake form',
-    body: 'Thanks! We got your answers and will reply within 24 hours.\n\n' +
-      'HAVE MORE PHOTOS? Reply to this email with them attached.\n' +
-      'Storefront, inside, products, your team, happy customers: the more the better.\n' +
-      'Clear, bright, in-focus photos work best. Phone photos are fine: take them in daylight, hold steady, ' +
-      'no filters, and send the full-size file (not a screenshot).\n\n' +
-      'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com',
+  // anyone can type any address, so: one email per address per 6 hours, and a daily cap, so the form can't be used to spam
+  const cache = CacheService.getScriptCache(), seen = 'sent:' + to.toLowerCase();
+  if (cache.get(seen) || !underDailyCap('emails', MAX_EMAILS_PER_DAY)) return;
+  cache.put(seen, '1', 21600); // 6 hours, the longest CacheService keeps anything
+  MailApp.sendEmail(Object.assign({ to: to }, confirmationEmail(e.response)));
+}
+
+// Sends the thank-you email for the newest response to you, skipping the caps. Run it to preview the email.
+function testConfirmation() {
+  MailApp.sendEmail(Object.assign({ to: Session.getEffectiveUser().getEmail() }, confirmationEmail(liveForm().getResponses().pop())));
+}
+
+// The thank-you email: plain text for old mail apps, branded HTML (logo, their answers) for the rest.
+function confirmationEmail(response) {
+  const answers = response.getItemResponses()
+    .map(r => [r.getItem().getTitle(), [].concat(r.getResponse()).join(', ').trim()])
+    .filter(([q, a]) => a && q !== 'Uploaded files'); // the client can't open your Drive folder
+  const get = q => (answers.find(([t]) => t === q) || [])[1] || '';
+  return {
+    subject: 'We got your website form' + (get('Business name') ? ', ' + get('Business name') : ''),
+    body: 'Thanks! We got your answers. We\'ll reply within 24 hours.\n\n' +
+      'HAVE MORE PHOTOS? Reply to this email and attach them: storefront, inside, products, your team, happy customers. The more the better.\n' +
+      'Tips: take them in daylight, hold steady, no filters, and send the full-size file (not a screenshot).\n\n' +
+      'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
+    htmlBody: confirmationHtml(get('Contact name'), answers),
+  };
+}
+
+// Brand colors only (#446386 blue, #1c2d3d navy, #f6efd9 cream, #dc763a orange) and brand fonts: Gmail on the web
+// has Google Sans, phones have Roboto, Apple Mail loads Inter. Tables for layout: the only thing every mail app lays out the same.
+// Answers are escaped: clients typed them.
+function confirmationHtml(contact, answers) {
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const font = "font-family:'Google Sans',Inter,Roboto,Arial,sans-serif;";
+  const h2 = 'color:#446386;font-size:19px;font-weight:700;margin:0 0 8px;';
+  const rows = answers.map(([q, a]) => '<tr><td style="padding:10px 12px 10px 0;border-bottom:1px dotted #446386;vertical-align:top;color:#446386;font-weight:600;width:42%">' +
+    esc(q) + '</td><td style="padding:10px 0;border-bottom:1px dotted #446386;vertical-align:top">' + esc(a).replace(/\n/g, '<br>') + '</td></tr>').join('');
+  return '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#446386;' + font + '"><tr><td align="center" style="padding:28px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#f6efd9;border-radius:14px;overflow:hidden;color:#1c2d3d;font-size:16px;line-height:1.55">' +
+    // header: logo, then the orange bar from the form header
+    '<tr><td align="center" style="padding:28px 24px 20px"><a href="https://diyseosupport.github.io"><img src="https://diyseosupport.github.io/intake-form/logo-small.gif" width="120" height="120" alt="DIYSEO" style="display:block;border:0"></a></td></tr>' +
+    '<tr><td style="height:5px;background:#dc763a;font-size:0;line-height:0">&nbsp;</td></tr>' +
+    '<tr><td style="padding:28px 28px 8px">' +
+    '<h1 style="color:#446386;font-size:28px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Thanks' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
+    '<p style="margin:0 0 24px;font-size:17px">We got your answers. We\'ll reply within <b>24 hours</b>.</p>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px"><tr><td style="border-left:5px solid #dc763a;padding:4px 0 4px 16px">' +
+    '<h2 style="' + h2 + '">Have more photos?</h2>' +
+    '<p style="margin:0 0 8px">Reply to this email and attach them: storefront, inside, products, your team, happy customers. The more the better.</p>' +
+    '<p style="margin:0;font-size:14px"><b style="color:#dc763a">Tips:</b> take them in daylight, hold steady, no filters, and send the full-size file (not a screenshot).</p>' +
+    '</td></tr></table>' +
+    '<h2 style="' + h2 + '">Your answers</h2>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-top:1px dotted #446386">' + rows + '</table>' +
+    '</td></tr>' +
+    // slogan in its brand colors, as on the form page and slogan.png
+    '<tr><td align="center" style="padding:32px 24px 28px;font-size:26px;font-weight:800;letter-spacing:-.8px;line-height:1.15">' +
+    '<span style="color:#dc763a">No budget.</span><br><span style="color:#446386">No tech skills.</span><br><span style="color:#1c2d3d">No problem.</span></td></tr>' +
+    '<tr><td align="center" style="background:#1c2d3d;color:#f6efd9;padding:20px 24px;font-size:14px;line-height:1.7">' +
+    '<b>Diana M. Leff</b>, owner/operator · DIYSEO<br>' +
+    'Call/Text: <a href="tel:+19415003707" style="color:#f6efd9">941.500.3707</a> · <a href="mailto:DIYSEO.support@gmail.com" style="color:#f6efd9">DIYSEO.support@gmail.com</a>' +
+    '</td></tr></table></td></tr></table>';
+}
+
+// Sheet trigger: makes the new row's email open a new email. (Sheets refuses tel: links, so phone stays plain text.)
+function linkContact(e) {
+  const sh = e.range.getSheet(), row = e.range.getRow();
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  [['Email Address', v => 'mailto:' + v]].forEach(([title, href]) => {
+    const col = head.indexOf(title) + 1;
+    if (!col) return;
+    const cell = sh.getRange(row, col), v = String(cell.getValue()).trim(), url = v && href(v);
+    if (!url) return;
+    try {
+      cell.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(v).setLinkUrl(url).build());
+    } catch (err) {
+      Logger.log(title + ' link refused: ' + err.message);
+    }
   });
+}
+
+// The live form (found by its published ID), for the one-off functions below.
+function liveForm() {
+  for (const files = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS); files.hasNext();) {
+    const f = FormApp.openById(files.next().getId());
+    if (f.getPublishedUrl().includes('1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1')) return f;
+  }
+  throw new Error('Live form not found');
 }
 
 // Web app (see top): the web page posts each uploaded file here, one per request, and gets the folder link back.
@@ -227,6 +311,7 @@ function doPost(e) {
     if (!/^(image\/[\w.+-]+|application\/pdf)$/.test(d.type)) return out({ error: 'Only images and PDFs can be uploaded.' });
     const bytes = Utilities.base64Decode(d.data);
     if (bytes.length > MAX_BYTES) return out({ error: 'Each file must be under 10 MB.' });
+    if (!underDailyCap('files', MAX_FILES_PER_DAY)) return out({ error: 'Uploads are paused for today. Please email your files to DIYSEO.support@gmail.com' });
     const dir = String(d.folder).replace(/[^\w .&'-]/g, '').trim().slice(0, 100) || 'Unnamed';
     const roots = DriveApp.getFoldersByName(UPLOAD_ROOT);
     const root = roots.hasNext() ? roots.next() : DriveApp.createFolder(UPLOAD_ROOT);
@@ -245,12 +330,12 @@ function doPost(e) {
 // Applies this version's question changes to the live form instead of making a new one, so its entry IDs
 // stay and the web page keeps working. Safe to run twice. After pasting: pick syncLiveForm > Run.
 function syncLiveForm() {
-  let form;
-  for (const files = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS); files.hasNext() && !form;) {
-    const f = FormApp.openById(files.next().getId());
-    if (f.getPublishedUrl().includes('1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1')) form = f;
-  }
-  if (!form) throw new Error('Live form not found');
+  const form = liveForm();
+  // clickable email in the Sheet: trigger for new rows (once), and link the rows already there
+  const ss = SpreadsheetApp.openById(form.getDestinationId()), sh = ss.getSheets()[0];
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'linkContact'))
+    ScriptApp.newTrigger('linkContact').forSpreadsheet(ss).onFormSubmit().create();
+  for (let r = 2; r <= sh.getLastRow(); r++) linkContact({ range: sh.getRange(r, 1) });
   const find = start => form.getItems().find(it => it.getTitle().startsWith(start));
   const typed = it => ({ TEXT: 'asTextItem', PARAGRAPH_TEXT: 'asParagraphTextItem', CHECKBOX: 'asCheckboxItem', MULTIPLE_CHOICE: 'asMultipleChoiceItem' })[String(it.getType())];
 
@@ -267,6 +352,37 @@ function syncLiveForm() {
       .setHelpText('Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
     form.moveItem(not.getIndex(), find('Is there something we missed').getIndex());
   }
-  Logger.log('Send this line to Claude: NOT include = ' +
-    form.createResponse().withItemResponse(not.asParagraphTextItem().createResponse('x')).toPrefilledUrl().match(/entry\.\d+/)[0]);
+  if (!find('What are your business hours?')) {
+    const hours = form.addParagraphTextItem().setTitle('What are your business hours?')
+      .setHelpText('Pick open and close times, or tick Closed. Closing after midnight is fine.').setRequired(true);
+    form.moveItem(hours.getIndex(), find('ZIP').getIndex() + 1);
+  }
+  // a just-added item is already typed; re-find so every item is the same kind
+  const entry = start => form.createResponse().withItemResponse(find(start).asParagraphTextItem().createResponse('x')).toPrefilledUrl().match(/entry\.\d+/)[0];
+  Logger.log('Send this line to Claude: NOT include = ' + entry('Is there anything we should NOT include') + ', hours = ' + entry('What are your business hours?'));
+}
+
+// Daily caps for the whole form: the upload link and the form are public, so a script hammering them
+// can't fill the Drive or send spam. Counts per day (UTC) live in Script Properties; the lock stops two requests counting at once.
+const MAX_FILES_PER_DAY = 200, MAX_EMAILS_PER_DAY = 30;
+function underDailyCap(kind, max) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties(), key = kind + ':' + new Date().toISOString().slice(0, 10);
+    const n = +props.getProperty(key) || 0;
+    if (n >= max) return false;
+    props.setProperty(key, String(n + 1));
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Self-check for underDailyCap: Run testDailyCap; the log says OK or throws.
+function testDailyCap() {
+  const kind = 'test' + Date.now(), got = [1, 2, 3].map(() => underDailyCap(kind, 2));
+  PropertiesService.getScriptProperties().deleteProperty(kind + ':' + new Date().toISOString().slice(0, 10));
+  if (got.join() !== 'true,true,false') throw new Error('underDailyCap broken: ' + got);
+  Logger.log('OK');
 }
