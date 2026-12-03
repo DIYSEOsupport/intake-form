@@ -43,7 +43,12 @@
   .explain input[type=text] { margin:4px 0 6px; } .q.sub { font-weight:600; }
   /* box lines: label left, line right; label on top on phones */
   label.field { display:grid; grid-template-columns:170px 1fr; gap:8px; align-items:end; margin:6px 0; }
-  label.box { margin:2px 0 10px 89px; } /* tick box under a line: lines up with the line, not the label */
+  label.box { margin:2px 0 10px 89px; }
+  .hrow { display:grid; grid-template-columns:44px 1fr auto 1fr auto; gap:8px; align-items:center; margin:6px 0; }
+  .hrow input[type=time] { width:100%; min-width:0; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; }
+  .hrow input[type=time]:focus { outline:none; border-bottom:2px solid var(--blue); }
+  .hrow input[type=time]:disabled { opacity:.35; }
+  button.copy { display:inline-block; margin:8px 0 12px; padding:6px 14px; background:transparent; color:var(--blue); border:1px solid var(--blue); } /* tick box under a line: lines up with the line, not the label */
   .field > span { font-weight:600; display:flex; align-items:center; gap:6px; }
   .field > span svg { width:22px; height:22px; flex:none; color:var(--blue); overflow:visible; }
   .live { display:block; font-size:13px; margin-top:2px; }
@@ -107,6 +112,9 @@
     label { min-height:44px; }
     label.field { grid-template-columns:1fr; gap:2px; }
     label.box { margin-left:0; }
+    .hrow { grid-template-columns:36px 1fr auto 1fr; gap:6px; }
+    .hrow label { grid-column:2 / -1; min-height:32px; } /* Closed under the times on phones */
+    button.copy { width:auto; padding:10px 14px; }
     button { width:100%; padding:14px; }
     .hero { justify-content:center; } /* stacked on phones: keep centered */
     .end-logo img { width:84px; }
@@ -142,7 +150,7 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v11-intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v12-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
 // shows what they typed as a clickable link under the line (textContent/href only, so typing can't inject HTML)
 function livelink(input, kind) {
@@ -173,14 +181,14 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v11-intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v12-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
   const qs = document.getElementById('qs');
   let i = 0; // question order = entry order in the Google Form
   let into = null; // group box that later questions go inside (until the next section/group)
-  for (const m of src.matchAll(/^\s*(section|heading|group|field|link|ifYes|lines|note|colors|explain|para|text|box|upload|choice|checks)\('([^']*)'(?:,\s*'([^']*)')?(?:,\s*\[([\s\S]*?)\])?(?:,\s*(\d+))?\)(\.setRequired\(false\))?;/gm)) {
+  for (const m of src.matchAll(/^\s*(section|heading|group|field|link|ifYes|lines|note|colors|hours|explain|para|text|box|upload|choice|checks)\('([^']*)'(?:,\s*'([^']*)')?(?:,\s*\[([\s\S]*?)\])?(?:,\s*(\d+))?\)(\.setRequired\(false\))?;/gm)) {
     const opt = !!m[6]; // .setRequired(false) in the script: optional, no star
     // box: one optional tick box under the question above, no card of its own
     if (m[1] === 'box') { const l = document.createElement('label'); const b = document.createElement('input'); b.type = 'checkbox'; b.value = m[3]; b.dataset.i = i++; l.className = 'box'; l.append(b, m[3]); qs.lastChild.append(l); continue; }
@@ -250,6 +258,29 @@ fetch('v11-intake-form-google.gs').then(r => r.text()).then(src => {
         t.value = [c.length && 'Colors: ' + c.join(', '), font.value.trim() && 'Fonts: ' + font.value.trim()].filter(Boolean).join('\n');
       });
     }
+    // hours: a row per day (open, close, Closed) and a notes line; joined into one answer
+    else if (m[1] === 'hours') {
+      const t = document.createElement('textarea'); t.hidden = true; t.dataset.i = i; card.append(t);
+      const ampm = v => { const [h, mm] = v.split(':'); return (h % 12 || 12) + ':' + mm + (h < 12 ? ' AM' : ' PM'); };
+      const rows = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => {
+        const r = document.createElement('div'); r.className = 'hrow';
+        const name = document.createElement('strong'); name.textContent = day;
+        const [open, close] = ['opens', 'closes'].map(w => { const x = document.createElement('input'); x.type = 'time'; x.required = true; x.setAttribute('aria-label', day + ' ' + w); return x; });
+        const to = document.createElement('span'); to.textContent = 'to';
+        const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; l.append(c, 'Closed');
+        c.addEventListener('change', () => [open, close].forEach(x => { x.disabled = c.checked; x.required = !c.checked; if (c.checked) x.value = ''; }));
+        r.append(name, open, to, close, l); card.append(r);
+        return { day, open, close, c };
+      });
+      // weekdays usually match; weekends usually don't, so copy to Tue–Fri only
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'copy'; copy.textContent = 'Copy Monday to Tue–Fri';
+      copy.addEventListener('click', () => { rows.slice(1, 5).forEach(r => { if (r.c.checked !== rows[0].c.checked) r.c.click(); r.open.value = rows[0].open.value; r.close.value = rows[0].close.value; }); card.dispatchEvent(new Event('input')); });
+      card.append(copy);
+      const notes = row(card, 'Notes'); notes.placeholder = 'Optional. e.g. closed holidays, summer hours, lunch 12–1';
+      const join = () => t.value = rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n')
+        + (notes.value.trim() ? '\nNotes: ' + notes.value.trim() : '');
+      card.addEventListener('input', join); card.addEventListener('change', join);
+    }
     else if (m[1] === 'para') { const t = document.createElement('textarea'); t.required = true; t.dataset.i = i; card.append(t); }
     else if (m[1] !== 'choice' && m[1] !== 'checks') { const t = document.createElement('input'); t.type = 'text'; t.required = m[1] === 'text' && !opt; t.dataset.i = i; card.append(t); }
     else {
@@ -301,10 +332,10 @@ fetch('v11-intake-form-google.gs').then(r => r.text()).then(src => {
   thanks = unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 });
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v11-intake-form-google.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v12-intake-form-google.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
-  entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
+  entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.1917941457","entry.1966824509","entry.1603510142","entry.1977734752","entry.2120391349","entry.506718708","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
   upload: 'https://script.google.com/macros/s/AKfycbx7nRPuYlfxiubEJWjsiwMWBQETicdJyANAD2qFriovJ7uK_GogwahywZIJk9_eSi9q/exec' };
 const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script's doPost
 const sent = new Set(); let dir = ''; // a retry after a failed upload skips files already saved, into the same folder
@@ -318,7 +349,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   // files go to Drive first, one request each; the folder link is sent as the last answer
   const files = [...document.querySelectorAll('input[type=file]')].flatMap(f => [...f.files]);
   if (files.length > MAX_FILES || files.some(f => f.size > MAX_BYTES)) return alert('Please send up to 20 files, each under 10 MB. Email any extras to DIYSEO.support@gmail.com');
-  const btn = e.submitter || e.target.querySelector('button');
+  const btn = e.submitter || e.target.querySelector('button:not([type=button])');
   if (files.length) {
     if (!FORM.upload) return alert('File uploads are not connected yet. Please remove your files and email them to DIYSEO.support@gmail.com');
     const name = [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Business name').querySelector('input').value.trim();

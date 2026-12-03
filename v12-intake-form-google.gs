@@ -38,6 +38,9 @@ function createDiyseoForm() {
   // colors: one optional long-answer box in the Google Form; the web page shows 5 color pickers with hex boxes
   // and a font line, and sends them joined ("Colors: #385873, ...\nFonts: ...")
   const colors = note;
+  // hours: one required long-answer box in the Google Form; the web page shows a row per day (open, close, Closed)
+  // and a notes line, and sends them joined ("Mon: 9:00 AM – 5:00 PM ... Sun: Closed")
+  const hours = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);
   const para = (q, ex) => form.addParagraphTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true); // long answer
   const text = (q, ex) => form.addTextItem().setTitle(num(q)).setHelpText(ex || '').setRequired(true);           // short answer
   // boxes: a numbered header, then its lines (not numbered). field = required line, link = optional line,
@@ -75,6 +78,8 @@ function createDiyseoForm() {
   field('City');
   field('State');
   field('ZIP');
+  hours('What are your business hours?',
+    'Pick open and close times, or tick Closed. Closing after midnight is fine.');
   choice('Do you already own a website address (domain name)?', [
     'Yes',
     'No',
@@ -136,19 +141,8 @@ function createDiyseoForm() {
     'Dark',
     'Light',
   ]);
-  lines('Are there other business websites you really like? Paste links if you have them.',
+  lines('Are there other business websites you really like? Paste up to 2 links.',
     'e.g. www.example.com, I like how it shows the menu', 2).setRequired(false);
-  text('What local towns or neighborhoods do you want to reach most when people search on Google?',
-    'e.g. Port Charlotte, Punta Gorda, Englewood');
-  checks('When customers look you up on their phones, what should be easiest to reach? Pick up to 3.', [
-    'Call button',
-    'Directions',
-    'Hours',
-    'Booking',
-    'Menu or prices',
-    'Text us',
-    'Other',
-  ]);
   choice('Do you want a contact form that sends customer messages to your email?', [
     'Yes',
     'No',
@@ -175,6 +169,8 @@ function createDiyseoForm() {
     'Optional. A quality image we can use for inspiration or put on your site works best.');
   note('About us: tell us your story.',
     'Optional. e.g. how you got started, who runs it, what you care about');
+  note('Is there anything we should NOT include on your website?',
+    'Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
   note('Is there something we missed? Explain your vision.',
     'Optional. e.g. "I want it to feel like walking into the shop", a feature you have in mind, or anything else');
 
@@ -214,6 +210,10 @@ function createDiyseoForm() {
 function sendConfirmation(e) {
   const to = e.response.getRespondentEmail();
   if (!to) return;
+  // anyone can type any address, so: one email per address per 6 hours, and a daily cap, so the form can't be used to spam
+  const cache = CacheService.getScriptCache(), seen = 'sent:' + to.toLowerCase();
+  if (cache.get(seen) || !underDailyCap('emails', MAX_EMAILS_PER_DAY)) return;
+  cache.put(seen, '1', 21600); // 6 hours, the longest CacheService keeps anything
   MailApp.sendEmail({
     to: to,
     subject: 'We got your website intake form',
@@ -236,6 +236,7 @@ function doPost(e) {
     if (!/^(image\/[\w.+-]+|application\/pdf)$/.test(d.type)) return out({ error: 'Only images and PDFs can be uploaded.' });
     const bytes = Utilities.base64Decode(d.data);
     if (bytes.length > MAX_BYTES) return out({ error: 'Each file must be under 10 MB.' });
+    if (!underDailyCap('files', MAX_FILES_PER_DAY)) return out({ error: 'Uploads are paused for today. Please email your files to DIYSEO.support@gmail.com' });
     const dir = String(d.folder).replace(/[^\w .&'-]/g, '').trim().slice(0, 100) || 'Unnamed';
     const roots = DriveApp.getFoldersByName(UPLOAD_ROOT);
     const root = roots.hasNext() ? roots.next() : DriveApp.createFolder(UPLOAD_ROOT);
@@ -249,4 +250,64 @@ function doPost(e) {
   } catch (err) {
     return out({ error: 'Upload failed: ' + err.message });
   }
+}
+
+// Applies this version's question changes to the live form instead of making a new one, so its entry IDs
+// stay and the web page keeps working. Safe to run twice. After pasting: pick syncLiveForm > Run.
+function syncLiveForm() {
+  let form;
+  for (const files = DriveApp.getFilesByType(MimeType.GOOGLE_FORMS); files.hasNext() && !form;) {
+    const f = FormApp.openById(files.next().getId());
+    if (f.getPublishedUrl().includes('1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1')) form = f;
+  }
+  if (!form) throw new Error('Live form not found');
+  const find = start => form.getItems().find(it => it.getTitle().startsWith(start));
+  const typed = it => ({ TEXT: 'asTextItem', PARAGRAPH_TEXT: 'asParagraphTextItem', CHECKBOX: 'asCheckboxItem', MULTIPLE_CHOICE: 'asMultipleChoiceItem' })[String(it.getType())];
+
+  ['What local towns', 'When customers look you up', 'Your vision'].forEach(t => { const it = find(t); if (it) form.deleteItem(it); });
+  [['Do you want a dark or light website?', 'Do you prefer a primarily dark or light website?'],
+   ['Are there other business websites', 'Are there other business websites you really like? Paste up to 2 links.', 'e.g. www.example.com, I like how it shows the menu'],
+   ['Tell us about each one you picked.', 'Upload a file or photo for each one you picked.', 'Optional. A quality image we can use for inspiration or put on your site works best.'],
+  ].forEach(([from, title, help]) => { const it = find(from); if (it) { it.setTitle(title); if (help) it.setHelpText(help); } });
+  ['Do you have a slogan', 'Which of these photos', 'Are there other business websites'].forEach(t => { const it = find(t); if (it) it[typed(it)]().setRequired(false); });
+
+  let not = find('Is there anything we should NOT include');
+  if (!not) {
+    not = form.addParagraphTextItem().setTitle('Is there anything we should NOT include on your website?')
+      .setHelpText('Optional. e.g. no prices, no staff photos, no pop-ups, a color you dislike');
+    form.moveItem(not.getIndex(), find('Is there something we missed').getIndex());
+  }
+  if (!find('What are your business hours?')) {
+    const hours = form.addParagraphTextItem().setTitle('What are your business hours?')
+      .setHelpText('Pick open and close times, or tick Closed. Closing after midnight is fine.').setRequired(true);
+    form.moveItem(hours.getIndex(), find('ZIP').getIndex() + 1);
+  }
+  // a just-added item is already typed; re-find so every item is the same kind
+  const entry = start => form.createResponse().withItemResponse(find(start).asParagraphTextItem().createResponse('x')).toPrefilledUrl().match(/entry\.\d+/)[0];
+  Logger.log('Send this line to Claude: NOT include = ' + entry('Is there anything we should NOT include') + ', hours = ' + entry('What are your business hours?'));
+}
+
+// Daily caps for the whole form: the upload link and the form are public, so a script hammering them
+// can't fill the Drive or send spam. Counts per day (UTC) live in Script Properties; the lock stops two requests counting at once.
+const MAX_FILES_PER_DAY = 200, MAX_EMAILS_PER_DAY = 30;
+function underDailyCap(kind, max) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const props = PropertiesService.getScriptProperties(), key = kind + ':' + new Date().toISOString().slice(0, 10);
+    const n = +props.getProperty(key) || 0;
+    if (n >= max) return false;
+    props.setProperty(key, String(n + 1));
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Self-check for underDailyCap: Run testDailyCap; the log says OK or throws.
+function testDailyCap() {
+  const kind = 'test' + Date.now(), got = [1, 2, 3].map(() => underDailyCap(kind, 2));
+  PropertiesService.getScriptProperties().deleteProperty(kind + ':' + new Date().toISOString().slice(0, 10));
+  if (got.join() !== 'true,true,false') throw new Error('underDailyCap broken: ' + got);
+  Logger.log('OK');
 }
