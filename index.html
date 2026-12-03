@@ -361,7 +361,7 @@ fetch('v40-intake-form-google.gs').then(r => r.text()).then(src => {
     e.preventDefault();
     if (jumped) return; jumped = true; setTimeout(() => jumped = false);
     const c = e.target; open(c.closest('.card'));
-    c.scrollIntoView({ block: 'center' });
+    scrollBy(0, c.getBoundingClientRect().top - innerHeight / 2); // up/down only: scrollIntoView can also pan sideways on phones
     setTimeout(() => { showing = true; c.reportValidity(); showing = false; }, 300);
   }, true);
   const ctrls = [...form.querySelectorAll('input:not([type=file]), select, textarea:not(#upfolder)')], boxes = [...form.querySelectorAll('input[type=file]')];
