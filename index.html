@@ -371,7 +371,9 @@ fetch('v40-intake-form-google.gs').then(r => r.text()).then(src => {
   const fire = (c, ...types) => types.forEach(t => c.dispatchEvent(new Event(t, { bubbles: true })));
   let wait;
   const saveValues = () => { clearTimeout(wait); wait = setTimeout(() => store(s => s.put(ctrls.map(c => tick(c) ? c.checked : c.value), 'values')), 300); };
-  const saveFiles = () => store(s => s.put(boxes.map(b => [...b.files]), 'files'));
+  // files: only their names are saved (iPhone Safari can't read a file saved in the browser after a reload), so a returning client picks them again
+  const remembered = [], names = (b, k) => b.files.length ? [...b.files].map(f => f.name) : remembered[k] || [];
+  const saveFiles = () => store(s => s.put(boxes.map(names), 'files'));
   form.addEventListener('input', saveValues); form.addEventListener('change', saveValues);
   form.addEventListener('change', e => e.target.type === 'file' && saveFiles());
   form.addEventListener('click', e => e.target.closest('.files') && saveFiles()); // × removes a file without a change event
@@ -384,7 +386,10 @@ fetch('v40-intake-form-google.gs').then(r => r.text()).then(src => {
     values.forEach((x, k) => { const c = ctrls[k]; if (!c) return; tick(c) ? c.checked = x : c.value = x; fire(c, 'input', 'change'); });
     files.forEach((list, k) => {
       if (!boxes[k] || !list.length) return;
-      const dt = new DataTransfer(); list.forEach(file => dt.items.add(file)); boxes[k].files = dt.files; fire(boxes[k], 'change');
+      remembered[k] = list.map(f => f.name || f); // saves before this change hold files, later ones names
+      const note = document.createElement('div'); note.className = 'ex note'; note.textContent = 'Picked last time: ' + remembered[k].join(', ') + '. Please pick them again.';
+      boxes[k].parentNode.nextElementSibling.after(note);
+      boxes[k].addEventListener('change', () => { note.remove(); remembered[k] = []; }, { once: true });
     });
   };
   // answers saved before v31 (store intake-v27, v30 order): add Online only (unticked) after Business address,
@@ -399,7 +404,7 @@ fetch('v40-intake-form-google.gs').then(r => r.text()).then(src => {
       of.onsuccess = () => {
         if (ov.result) restore(migrate(ov.result), of.result || []);
         // save into the new store first, then drop the old one, so a submitted form never comes back
-        store(n => { if (ov.result) { n.put(ctrls.map(c => tick(c) ? c.checked : c.value), 'values'); n.put(boxes.map(b => [...b.files]), 'files'); }
+        store(n => { if (ov.result) { n.put(ctrls.map(c => tick(c) ? c.checked : c.value), 'values'); n.put(boxes.map(names), 'files'); }
           n.transaction.addEventListener('complete', () => indexedDB.deleteDatabase('intake-v27')); });
       };
     }, 'intake-v27');
@@ -436,8 +441,10 @@ document.getElementById('f').addEventListener('submit', async e => {
     btn.textContent = `Uploading file ${k + 1} of ${files.length}...`;
     let why = '';
     for (let tries = 0; tries < 2; tries++) {
+      let data;
+      try { data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); }); }
+      catch { why = 'couldn\u2019t open this file, please pick it again or email it'; break; }
       try {
-        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
         // text/plain body: no CORS preflight, which Apps Script can't answer. 60 s per try (the script skips a copy the first try already saved).
         const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: val('Business name'), code, name: file.name, type: file.type, data }),
           signal: AbortSignal.timeout?.(60000) }).then(r => r.json());
@@ -460,6 +467,7 @@ document.getElementById('f').addEventListener('submit', async e => {
   });
   // no-cors: Google won't let us read the reply, so we can't confirm it landed. Check the Sheet.
   fetch(FORM.action, { method: 'POST', mode: 'no-cors', body }).then(() => {
+    store(s => s.delete('files')); // answers stay saved; files were sent, so coming back starts with empty upload boxes
     document.querySelector('.intro').remove();
     // personalized with their first name and business; textContent, so typed names can't add HTML
     const first = val('Contact name').split(/\s+/)[0], biz = val('Business name'), card = document.createElement('div');
