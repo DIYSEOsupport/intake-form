@@ -51,7 +51,6 @@
   button.copy { display:inline-block; margin:8px 0 12px; padding:6px 14px; background:transparent; color:var(--blue); border:1px solid var(--blue); } /* tick box under a line: lines up with the line, not the label */
   .field > span { font-weight:600; display:flex; align-items:center; gap:6px; }
   .field > span svg { width:22px; height:22px; flex:none; color:var(--blue); overflow:visible; }
-  .live { display:block; font-size:13px; margin-top:2px; }
   input.line { margin-bottom:10px; }
   .ex.note { margin:4px 0 0; }
   textarea { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; resize:vertical; }
@@ -128,7 +127,7 @@
     .sig-name { font-size:20px; }
   }
 </style>
-<link rel="preload" href="v32-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="v33-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -162,18 +161,8 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v32-intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v33-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
-// shows a typed web address as a clickable link under the line, to check it opens (textContent/href only, so typing can't inject HTML)
-function livelink(input) {
-  const a = document.createElement('a'); a.className = 'live'; a.hidden = true; input.after(a);
-  input.addEventListener('input', () => {
-    const v = input.value.trim();
-    const href = /\S+\.\S+/.test(v) && (/^https?:\/\//i.test(v) ? v : 'https://' + v);
-    a.hidden = !href;
-    if (href) { a.href = href; a.textContent = v; a.target = '_blank'; a.rel = 'noopener'; }
-  });
-}
 // saved answers and picked files live in this browser (IndexedDB, because it can hold files)
 // shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script and map the old order over (see migrate)
 function store(fn, name = 'intake-v31') {
@@ -200,7 +189,7 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v32-intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v33-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
@@ -217,7 +206,6 @@ fetch('v32-intake-form-google.gs').then(r => r.text()).then(src => {
     if (m[1] === 'field' || m[1] === 'link' || m[1] === 'ifYes') {
       const card = qs.lastChild, t = row(card, m[2], m[3]); t.dataset.i = i++;
       t.required = m[1] === 'field'; t.parentNode.parentNode.classList.toggle('req', t.required);
-      if (m[1] !== 'field') livelink(t);
       if (m[1] === 'ifYes') {
         const l = t.parentNode.parentNode; l.hidden = true;
         card.addEventListener('change', () => { const yes = card.querySelector('[value=Yes]').checked; l.hidden = !yes; t.required = yes; l.classList.toggle('req', yes); if (!yes) { t.value = ''; t.dispatchEvent(new Event('input')); } });
@@ -233,7 +221,7 @@ fetch('v32-intake-form-google.gs').then(r => r.text()).then(src => {
         const name = document.createElement('strong'); name.textContent = box.value;
         const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = 'image/*,.pdf';
         d.append(name); prev.append(d);
-        if (box.value === 'Customer reviews') { const t = document.createElement('input'); t.type = 'text'; t.placeholder = 'Link to your reviews, e.g. your Google or Yelp page'; d.append(t); livelink(t); }
+        if (box.value === 'Customer reviews') { const t = document.createElement('input'); t.type = 'text'; t.placeholder = 'Link to your reviews, e.g. your Google or Yelp page'; d.append(t); }
         d.append(f);
         box.addEventListener('change', () => d.hidden = !box.checked);
       });
@@ -328,6 +316,9 @@ fetch('v32-intake-form-google.gs').then(r => r.text()).then(src => {
   // email (collected by Google, not a question) is a line right after Phone; then number every card
   const phone = [...qs.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Phone');
   const email = row(phone.parentNode, 'Email', '', 'email');
+  // phone shows as 941.500.3707 once they leave the box (other lengths stay as typed)
+  const tel = phone.querySelector('input'); tel.type = 'tel';
+  tel.addEventListener('change', () => { const d = tel.value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length === 10) tel.value = d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6); });
   email.name = 'emailAddress'; email.required = true; email.parentNode.parentNode.classList.add('req'); phone.after(email.parentNode.parentNode);
   // Online only ticked: no business address needed
   const addr = [...qs.querySelectorAll('.field')].find(l => l.firstChild.textContent === 'Business address'), online = addr.nextElementSibling.querySelector('input');
@@ -364,7 +355,11 @@ fetch('v32-intake-form-google.gs').then(r => r.text()).then(src => {
   form.addEventListener('change', e => e.target.type === 'file' && saveFiles());
   form.addEventListener('click', e => e.target.closest('.files') && saveFiles()); // × removes a file without a change event
   // restore: set each saved answer, then fire its events so the joined answers, Yes/Other/Closed rows and file lists rebuild
+  // answers saved before v33 have no promotion line or upload: add them blank so later answers keep their place
+  const promo = [...qs.children].find(c => c.firstChild.textContent.startsWith('Running a promotion'));
   const restore = (values, files) => {
+    if (values.length === ctrls.length - 1) values.splice(ctrls.findIndex(c => promo.contains(c)), 0, '');
+    if (files.length === boxes.length - 1) files.splice(boxes.findIndex(b => promo.contains(b)), 0, []);
     values.forEach((x, k) => { const c = ctrls[k]; if (!c) return; tick(c) ? c.checked = x : c.value = x; fire(c, 'input', 'change'); });
     files.forEach((list, k) => {
       if (!boxes[k] || !list.length) return;
@@ -391,7 +386,7 @@ fetch('v32-intake-form-google.gs').then(r => r.text()).then(src => {
   thanks =unq(src.match(/setConfirmationMessage\(('[^']*')/)[1]);
 }).catch(ready);
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v32-intake-form-google.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v33-intake-form-google.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
   entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.627647688","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.1977734752","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
