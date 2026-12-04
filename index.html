@@ -480,7 +480,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     const first = val('Contact name').split(/\s+/)[0], biz = val('Business name'), card = document.createElement('div');
     const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
     card.className = 'card done';
-    card.append(el('div', 'tick'), el('h1', '', 'Thank you' + (first ? ', ' + first : '') + '!'), el('p', 'desc', 'We got your answers' + (biz ? ' for ' + biz : '') + '. We can\u2019t wait to start on your website.'));
+    card.append(el('div', 'tick'), el('h1', '', 'Thank you' + (first ? ', ' + first : '') + '!'), el('p', 'desc', 'We got your answers' + (biz ? ' for ' + biz : '') + '. We\u2019ll work hard on your site.'));
     const steps = el('ol', 'steps'), tel = el('a', '', '941.500.3707'); tel.href = 'tel:+19415003707';
     [['Watch your inbox', 'We\u2019ll email you a copy of your answers.'], ['We\u2019ll be in touch', 'We keep you posted while we design your site.'], ['More photos?', 'Reply to our email with them attached.']]
       .forEach(([t, d]) => { const li = el('li'), x = el('span'); x.append(el('b', '', t), d); li.append(x); steps.append(li); });
