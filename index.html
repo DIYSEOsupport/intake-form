@@ -61,6 +61,7 @@
   .field > span svg { width:22px; height:22px; flex:none; color:var(--blue); overflow:visible; }
   input.line { margin-bottom:10px; }
   .ex.note { margin:4px 0 0; }
+  .ex.note.back { margin-top:10px; font-weight:700; color:var(--orange); }
   textarea { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; resize:vertical; }
   textarea, input[type=email], input[type=text] { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; }
   textarea:focus, input[type=email]:focus, input[type=text]:focus { outline:none; border-bottom:2px solid var(--blue); }
@@ -145,7 +146,7 @@
 <main>
   <div class="hero"><a href="https://diyseosupport.github.io/" aria-label="DIYSEO home"><img class="screen-only" src="form-header-logo.webp?v=12" alt="DIYSEO"><img class="print-only" src="form-header-logo.png?v=12" alt="DIYSEO"></a>
     <div class="slogan"><span class="orange">No budget.</span><br><span class="blue">No tech skills.</span><br>No problem.</div></div>
-  <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div><p class="ex note">Your answers and files save on this device as you go. Come back anytime to finish.</p></div>
+  <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div><p class="ex note">Your answers save on this device as you go. Come back anytime to finish. Files need to be selected again if you leave.</p></div>
   <form id="f">
   <div id="qs"></div>
   <!-- animated on screen, static (arrow pointing right way) when printed -->
@@ -174,7 +175,7 @@ addEventListener('load', () => {
 });
 // Renders the questions straight from v41-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
-// saved answers and picked files live in this browser (IndexedDB, because it can hold files)
+// saved answers and selected file names live in this browser (IndexedDB)
 // shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script and map the old order over (see migrate)
 function store(fn, name = 'intake-v31') {
   try {
@@ -386,13 +387,17 @@ fetch('v41-intake-form-google.gs').then(r => r.text()).then(src => {
     if (values.length === ctrls.length - 1) values.splice(ctrls.findIndex(c => promo.contains(c)), 0, '');
     if (files.length === boxes.length - 1) files.splice(boxes.findIndex(b => promo.contains(b)), 0, []);
     values.forEach((x, k) => { const c = ctrls[k]; if (!c) return; tick(c) ? c.checked = x : c.value = x; fire(c, 'input', 'change'); });
+    const again = [];
     files.forEach((list, k) => {
       if (!boxes[k] || !list.length) return;
       remembered[k] = list.map(f => f.name || f); // saves before this change hold files, later ones names
-      const note = document.createElement('div'); note.className = 'ex note'; note.textContent = 'Picked last time: ' + remembered[k].join(', ') + '. Please pick them again.';
+      again.push(...remembered[k]);
+      const note = document.createElement('div'); note.className = 'ex note'; note.textContent = 'Selected last time: ' + remembered[k].join(', ') + '. Please select them again.';
       boxes[k].parentNode.nextElementSibling.after(note);
       boxes[k].addEventListener('change', () => { note.remove(); remembered[k] = []; }, { once: true });
     });
+    // the box notes sit in closed cards, so say it at the top too
+    if (again.length) { const top = document.createElement('p'); top.className = 'ex note back'; top.textContent = 'Welcome back: your answers are saved. Please select your files again: ' + again.join(', ') + '.'; document.querySelector('.intro').append(top); }
   };
   // answers saved before v31 (store intake-v27, v30 order): add Online only (unticked) after Business address,
   // move the hours answers back after the domain question; files keep their order
@@ -445,7 +450,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     for (let tries = 0; tries < 2; tries++) {
       let data;
       try { data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); }); }
-      catch { why = 'couldn\u2019t open this file, please pick it again or email it'; break; }
+      catch { why = 'couldn\u2019t open this file, please select it again or email it'; break; }
       try {
         // text/plain body: no CORS preflight, which Apps Script can't answer. 60 s per try (the script skips a copy the first try already saved).
         const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: val('Business name'), code, name: file.name, type: file.type, data }),
