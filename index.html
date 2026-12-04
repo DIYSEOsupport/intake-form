@@ -397,7 +397,7 @@ fetch('v41-intake-form-google.gs').then(r => r.text()).then(src => {
       boxes[k].addEventListener('change', () => { note.remove(); remembered[k] = []; }, { once: true });
     });
     // the box notes sit in closed cards, so say it at the top too
-    if (again.length) { const top = document.createElement('p'); top.className = 'ex note back'; top.textContent = 'Welcome back: your answers are saved. Please select your files again: ' + again.join(', ') + '.'; document.querySelector('.intro').append(top); }
+    if (again.length) { const top = document.createElement('p'); top.className = 'ex note back'; top.textContent = 'Welcome back: your answers are saved. Please upload your files again: ' + again.join(', ') + '.'; document.querySelector('.intro').append(top); }
   };
   // answers saved before v31 (store intake-v27, v30 order): add Online only (unticked) after Business address,
   // move the hours answers back after the domain question; files keep their order
