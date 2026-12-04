@@ -146,7 +146,7 @@
 <main>
   <div class="hero"><a href="https://diyseosupport.github.io/" aria-label="DIYSEO home"><img class="screen-only" src="form-header-logo.webp?v=12" alt="DIYSEO"><img class="print-only" src="form-header-logo.png?v=12" alt="DIYSEO"></a>
     <div class="slogan"><span class="orange">No budget.</span><br><span class="blue">No tech skills.</span><br>No problem.</div></div>
-  <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div><p class="ex note">Your answers save on this device as you go. Come back anytime to finish. Files need to be selected again if you leave.</p></div>
+  <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div><p class="ex note">Your answers save on this device as you go. Come back anytime to finish. Files need to be uploaded again if you leave.</p></div>
   <form id="f">
   <div id="qs"></div>
   <!-- animated on screen, static (arrow pointing right way) when printed -->
@@ -392,7 +392,7 @@ fetch('v41-intake-form-google.gs').then(r => r.text()).then(src => {
       if (!boxes[k] || !list.length) return;
       remembered[k] = list.map(f => f.name || f); // saves before this change hold files, later ones names
       again.push(...remembered[k]);
-      const note = document.createElement('div'); note.className = 'ex note'; note.textContent = 'Selected last time: ' + remembered[k].join(', ') + '. Please select them again.';
+      const note = document.createElement('div'); note.className = 'ex note'; note.textContent = 'Uploaded last time: ' + remembered[k].join(', ') + '. Please upload them again.';
       boxes[k].parentNode.nextElementSibling.after(note);
       boxes[k].addEventListener('change', () => { note.remove(); remembered[k] = []; }, { once: true });
     });
@@ -450,7 +450,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     for (let tries = 0; tries < 2; tries++) {
       let data;
       try { data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); }); }
-      catch { why = 'couldn\u2019t open this file, please select it again or email it'; break; }
+      catch { why = 'couldn\u2019t open this file, please upload it again or email it'; break; }
       try {
         // text/plain body: no CORS preflight, which Apps Script can't answer. 60 s per try (the script skips a copy the first try already saved).
         const res = await fetch(FORM.upload, { method: 'POST', body: JSON.stringify({ folder: val('Business name'), code, name: file.name, type: file.type, data }),
