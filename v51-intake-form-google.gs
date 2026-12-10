@@ -1,4 +1,4 @@
-// v46-intake-form-google.gs
+// v51-intake-form-google.gs
 /**
  * DIYSEO Intake Form: the live Google Form, its responses Sheet, the emails, and the file uploads (doPost).
  *
@@ -377,23 +377,24 @@ function pdfPage(title, business, body) {
   const logo = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/logo-small.png').getContent());
   return '<div style="font-family:Inter,\'Google Sans\',Roboto,Arial,sans-serif;color:#1c2d3d;font-size:12px;line-height:1.45">' +
     '<table style="width:100%;border-bottom:3px solid #dc763a;margin-bottom:14px"><tr>' +
+    // logo on the left, opposite the footer's logo on the right
+    '<td style="width:76px"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td>' +
     '<td><div style="color:#446386;font-size:20px;font-weight:bold">' + pdfEsc(title) + '</div>' +
-    '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td>' +
-    '<td style="text-align:right"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td></tr></table>' + body +
-    pdfSig(logo) +
-    '<div style="text-align:center;font-size:16px;font-weight:bold;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
+    '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td></tr></table>' + body +
+    pdfSig() +
+    '<div style="text-align:center;font-size:17px;font-weight:800;letter-spacing:-.02em;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
 }
 
-// Footer: the same signature box as the end of the intake page (blue box, cream name, orange links, logo right), slogan under it
-function pdfSig(logo) {
-  const label = t => '<td style="padding:6px 14px 6px 0;font-size:10px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#c2cfda">' + t + '</td>';
-  const link = (href, t) => '<td style="padding:6px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;letter-spacing:1px;color:#ff9b5d;text-decoration:none;border-bottom:2px solid #c2cfda;padding-bottom:2px">' + t + '</a></td>';
-  return '<table style="width:100%;margin:22px 0 10px;background:#446386;border-radius:8px"><tr>' +
-    '<td style="padding:16px 18px;vertical-align:middle"><div style="padding-left:12px;border-left:3px solid #ff9b5d">' +
-    '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:19px;font-weight:bold;letter-spacing:5px;color:#f7f0df">Diana M. Leff</div>' +
-    '<div style="font-size:10px;font-weight:bold;text-transform:uppercase;color:#c2cfda;margin:4px 0 10px">Owner / Operator · DIYSEO</div>' +
-    '<table style="border-collapse:collapse"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table></div></td>' +
-    '<td style="padding:16px 18px;text-align:right;vertical-align:middle"><img src="data:image/png;base64,' + logo + '" width="90" height="90"></td></tr></table>';
+// Footer: a picture of the intake page's blue signature box (Google's PDF maker drops backgrounds and thick borders),
+// with the phone and email laid over it as real text so they stay tappable. Picture is 680x177; the contact lines
+// start 92px down and 40px in, so the % margins (of the width) put them in that spot at any width. Text sizes are the
+// intake page's x0.794 (540px PDF width / 680px page box), so they keep the page's proportions (v51)
+function pdfSig() {
+  const box = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/v2-footer-box.png').getContent());
+  const label = t => '<td style="padding:5px 11px 5px 0;font-size:10.3px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#c2cfda">' + t + '</td>';
+  const link = (href, t) => '<td style="padding:5px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:13.5px;font-weight:bold;letter-spacing:.09em;color:#ff9b5d;text-decoration:none;border-bottom:2px solid #c2cfda;padding-bottom:3px">' + t + '</a></td>';
+  return '<div style="margin:22px 0 0"><img src="data:image/png;base64,' + box + '" style="width:100%;display:block"></div>' +
+    '<table style="border-collapse:collapse;margin:-12.5% 0 5% 6%"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table>';
 }
 
 // v1 client notes (same sections as the client-notes skill), as vN-<Folder>-notes.md plus a PDF, beside the answers.
