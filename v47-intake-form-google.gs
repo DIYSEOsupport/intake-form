@@ -1,4 +1,4 @@
-// v42-intake-form-google.gs
+// v47-intake-form-google.gs
 /**
  * DIYSEO Intake Form: the live Google Form, its responses Sheet, the emails, and the file uploads (doPost).
  *
@@ -15,7 +15,7 @@ function createDiyseoForm() {
     // tells you who sent each response, without adding a question. Responder input (not Verified)
     // so the web page at diyseosupport.github.io/intake-form can submit into this form.
     .setEmailCollectionType(FormApp.EmailCollectionType.RESPONDER_INPUT)
-    .setConfirmationMessage('Got it! Your answers are in. We’ll be in touch. Have more photos? Watch for our email and reply to it with them attached.');
+    .setConfirmationMessage('You’re all set! Thank you. We have everything we need to start your website.');
 
   // ex = example shown in small grey text under the question. 
   let n = 0, inGroup = false;
@@ -76,7 +76,7 @@ function createDiyseoForm() {
   ]);
   ifYes('Website address');
   hours('What are your business hours?',
-    'Pick open and close times, or tick Closed. Closing after midnight is fine.');
+    'Upload a photo or file of your hours, or tick the box to fill in the chart.');
   para('What makes your business different from others nearby?',
     'e.g. family-owned since 1998, live music Fridays, happy hour 4–7pm, free estimates');
   checks('What is the overall vibe? Pick up to 2.', [
@@ -101,7 +101,7 @@ function createDiyseoForm() {
   ]);
   lines('What questions do customers ask your staff most often over the phone?',
     'e.g. Are you open today? Do you take walk-ins? Is there parking?');
-  checks('What are the main goals for this website? Pick up to 3.', [
+  checks('What are the main goals for this website? Pick up to 2.', [
     'Increase foot traffic or sales',
     'More phone calls',
     'More bookings or reservations',
@@ -168,6 +168,7 @@ function createDiyseoForm() {
     'e.g. no prices, no staff photos, no pop-ups, a color you dislike');
   note('Is there something we missed? Explain your vision.',
     'e.g. "I want it to feel like walking into the shop", a feature you have in mind, or anything else');
+  upload('Upload any other files or photos', 'Anything else that helps: photos, documents, flyers, menus.');
 
   // last entry: the web page fills it with the client's Drive upload folder link (not shown on the page)
   form.addTextItem().setTitle('Uploaded files').setHelpText('Drive folder link, filled in by the web page');
@@ -264,8 +265,8 @@ function confirmationEmail(form, response) {
   const business = get('Business name');
   const forBiz = business ? ' for ' + business : '';
   return {
-    subject: 'Got it! Your answers' + forBiz + ' are in',
-    body: 'Got it! Your answers' + forBiz + ' are in. We\'ll be in touch. A copy of your answers is attached (PDF).\n\n' +
+    subject: 'You\'re all set! We have everything we need to start your website' + forBiz,
+    body: 'You\'re all set! Thank you. We have everything we need to start your website' + forBiz + '. A copy of your answers is attached (PDF).\n\n' +
       'QUESTIONS? Just reply to this email.\n\n' +
       'SAVE US TO YOUR CONTACTS so our emails don\'t land in spam: https://diyseosupport.github.io/intake-form/DIYSEO.vcf\n\n' +
       'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
@@ -320,8 +321,8 @@ function alertHtml(a) {
 function confirmationHtml(contact, forBiz) {
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   return brandedHtml(
-    '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">Got it' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
-    '<p style="margin:0 0 16px">Your answers' + esc(forBiz) + ' are in. We\'ll be in touch. A copy of your answers is attached as a PDF.</p>' +
+    '<h1 style="color:#446386;font-size:24px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px">You\'re all set' + (contact ? ', ' + esc(contact) : '') + '!</h1>' +
+    '<p style="margin:0 0 16px">Thank you. We have everything we need to start your website' + esc(forBiz) + '. A copy of your answers is attached as a PDF.</p>' +
     '<p style="margin:0 0 18px;border-left:4px solid #dc763a;padding:2px 0 2px 12px"><b style="color:#446386">Questions?</b> Just reply to this email.</p>' +
     '<p style="margin:0 0 8px">Save us to your contacts so our emails don\'t land in spam.</p>' +
     // the card lives on the site (~/DIYSEO branding/DIYSEO.vcf, copied to the intake-form repo)
@@ -369,7 +370,7 @@ function answerCell(q, v) {
     pdfEsc(v).replace(/(?<![@\w.\/])((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s<,]*)?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/gi,
       (m, url, mail) => mail ? pdfLink('mailto:' + mail, mail) : pdfLink(/^https?:/i.test(url) ? url : 'https://' + url, url)).replace(/\n/g, '<br>');
 }
-// The DIYSEO page both PDFs share: title and logo, orange rule, body, footer with phone, email and slogan.
+// The DIYSEO page both PDFs share: title and logo, orange rule, body, footer like the intake page: signature box with logo, then the slogan.
 // same look as the client notes PDF (client-notes skill): brand fonts, Arial if the PDF maker has none
 // Google's PDF maker doesn't pass text color into table cells (they came out black), so each cell sets navy itself
 function pdfPage(title, business, body) {
@@ -379,8 +380,21 @@ function pdfPage(title, business, body) {
     '<td><div style="color:#446386;font-size:20px;font-weight:bold">' + pdfEsc(title) + '</div>' +
     '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td>' +
     '<td style="text-align:right"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td></tr></table>' + body +
-    '<table style="width:100%;margin-top:22px;border-top:3px solid #dc763a;color:#446386"><tr><td style="padding-top:8px;vertical-align:top">DIYSEO · Call/Text ' + pdfLink('tel:+19415003707', '941.500.3707') + ' · ' + pdfLink('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</td>' +
-    '<td style="padding-top:8px;text-align:right;font-weight:bold;line-height:1.25"><div style="display:inline-block;text-align:left"><span style="color:#dc763a">No budget.</span><br>No tech skills.<br><span style="color:#1c2d3d">No problem.</span></div></td></tr></table></div>';
+    pdfSig(logo) +
+    '<div style="text-align:center;font-size:16px;font-weight:bold;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
+}
+
+// Footer: the same signature box as the end of the intake page (blue box, cream name, orange links, logo right), slogan under it
+// Google's PDF maker drops a table's background, so each cell sets the blue itself (v47)
+function pdfSig(logo) {
+  const label = t => '<td style="padding:6px 14px 6px 0;font-size:10px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#c2cfda">' + t + '</td>';
+  const link = (href, t) => '<td style="padding:6px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;letter-spacing:1px;color:#ff9b5d;text-decoration:none;border-bottom:2px solid #c2cfda;padding-bottom:2px">' + t + '</a></td>';
+  return '<table style="width:100%;margin:22px 0 10px;background:#446386;border-radius:8px" bgcolor="#446386"><tr>' +
+    '<td bgcolor="#446386" style="background:#446386;padding:16px 18px;vertical-align:middle"><div style="padding-left:12px;border-left:3px solid #ff9b5d">' +
+    '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:19px;font-weight:bold;letter-spacing:5px;color:#f7f0df">Diana M. Leff</div>' +
+    '<div style="font-size:10px;font-weight:bold;text-transform:uppercase;color:#c2cfda;margin:4px 0 10px">Owner / Operator · DIYSEO</div>' +
+    '<table style="border-collapse:collapse"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table></div></td>' +
+    '<td bgcolor="#446386" style="background:#446386;padding:16px 18px;text-align:right;vertical-align:middle"><img src="data:image/png;base64,' + logo + '" width="90" height="90"></td></tr></table>';
 }
 
 // v1 client notes (same sections as the client-notes skill), as vN-<Folder>-notes.md plus a PDF, beside the answers.
@@ -513,7 +527,7 @@ function doPost(e) {
 // stay and the web page keeps working. Safe to run twice. After pasting: pick syncLiveForm > Run.
 function syncLiveForm() {
   const form = liveForm();
-  form.setConfirmationMessage('Got it! Your answers are in. We’ll be in touch. Have more photos? Watch for our email and reply to it with them attached.');
+  form.setConfirmationMessage('You’re all set! Thank you. We have everything we need to start your website.');
   // clickable email in the Sheet: trigger for new rows (once), and link the rows already there
   const ss = SpreadsheetApp.openById(form.getDestinationId()), sh = ss.getSheets()[0];
   if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'linkContact'))
@@ -527,6 +541,9 @@ function syncLiveForm() {
    ['Are there other business websites', 'Any websites you like for inspiration? Paste up to 2 links.', 'e.g. www.example.com, I like how it shows the menu'],
    ['Tell us about each one you picked.', 'Upload a file or photo for each one you picked.', 'A quality image we can use for inspiration or put on your site works best.'],
   ].forEach(([from, title, help]) => { const it = find(from); if (it) { it.setTitle(title); if (help) it.setHelpText(help); } });
+  // v44: goals, pick up to 2 (was 3)
+  const goals = find('What are the main goals');
+  if (goals) goals.setTitle('What are the main goals for this website? Pick up to 2.').asCheckboxItem().setValidation(FormApp.createCheckboxValidation().requireSelectAtMost(2).build());
   ['Do you have a slogan', 'Which of these photos', 'Are there other business websites'].forEach(t => { const it = find(t); if (it) it[typed(it)]().setRequired(false); });
 
   let not = find('Is there anything we should NOT include');
@@ -537,7 +554,7 @@ function syncLiveForm() {
   }
   if (!find('What are your business hours?')) {
     const hours = form.addParagraphTextItem().setTitle('What are your business hours?')
-      .setHelpText('Pick open and close times, or tick Closed. Closing after midnight is fine.').setRequired(true);
+      .setHelpText('Upload a photo or file of your hours, or tick the box to fill in the chart.').setRequired(true);
     form.moveItem(hours.getIndex(), find('ZIP').getIndex() + 1);
   }
   // v31: hours under the domain question; Online only box under Business address (address optional in the form)
