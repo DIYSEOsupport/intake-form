@@ -23,12 +23,6 @@
   h1 { margin:0 0 8px; font-size:28px; color:var(--blue); }
   .desc { color:var(--muted); white-space:pre-line; }
   .done { text-align:center; border-top:8px solid var(--orange); }
-  .tick { width:56px; height:56px; border-radius:50%; background:var(--orange); margin:4px auto 12px; position:relative; }
-  .tick::after { content:''; position:absolute; left:20px; top:12px; width:12px; height:24px; border:solid #fff; border-width:0 4px 4px 0; transform:rotate(45deg); }
-  .steps { list-style:none; padding:0; margin:18px 0 4px; text-align:left; counter-reset:s; }
-  .steps li { counter-increment:s; display:flex; gap:12px; padding:12px 0; border-top:1px dotted var(--line); color:var(--muted); }
-  .steps li::before { content:counter(s); flex:none; width:28px; height:28px; border-radius:50%; background:var(--blue); color:#fff; font-weight:800; display:grid; place-items:center; }
-  .steps b { display:block; color:var(--ink); }
   .q { font-weight:600; margin-bottom:12px; }
   .ex { color:var(--muted); font-size:13px; margin:-7px 0 12px; }
   .q::after { content:" *"; color:var(--orange); }
@@ -480,12 +474,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     const first = val('Contact name').split(/\s+/)[0], biz = val('Business name'), card = document.createElement('div');
     const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
     card.className = 'card done';
-    card.append(el('div', 'tick'), el('h1', '', 'Got it' + (first ? ', ' + first : '') + '!'), el('p', 'desc', 'Your answers' + (biz ? ' for ' + biz : '') + ' are in. We\u2019ll be in touch.'));
-    const steps = el('ol', 'steps'), tel = el('a', '', '941.500.3707'); tel.href = 'tel:+19415003707';
-    [['Watch your inbox', 'We\u2019ll email you a copy of your answers.'], ['We\u2019ll be in touch', 'We keep you posted while we design your site.'], ['More photos?', 'Reply to our email with them attached.']]
-      .forEach(([t, d]) => { const li = el('li'), x = el('span'); x.append(el('b', '', t), d); li.append(x); steps.append(li); });
-    const call = el('p', 'desc'); call.append('Questions? Call or text ', tel, '.');
-    card.append(steps, call);
+    card.append(el('h1', '', 'You\u2019re all set' + (first ? ', ' + first : '') + '!'), el('p', 'desc', 'Thank you. We have everything we need to start your website' + (biz ? ' for ' + biz : '') + '.'));
     if (failed.length) { const p = document.createElement('p'), m = document.createElement('a'); m.href = 'mailto:DIYSEO.support@gmail.com'; m.textContent = 'DIYSEO.support@gmail.com';
       p.append('Your answers are in, but these files did not upload: ' + failed.join(', ') + '. Please email them to ', m, '.'); p.className = 'explain'; p.style.fontWeight = 600; card.append(p); }
     e.target.replaceWith(card);
