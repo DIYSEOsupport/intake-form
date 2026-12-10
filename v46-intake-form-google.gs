@@ -370,7 +370,7 @@ function answerCell(q, v) {
     pdfEsc(v).replace(/(?<![@\w.\/])((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s<,]*)?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/gi,
       (m, url, mail) => mail ? pdfLink('mailto:' + mail, mail) : pdfLink(/^https?:/i.test(url) ? url : 'https://' + url, url)).replace(/\n/g, '<br>');
 }
-// The DIYSEO page both PDFs share: title and logo, orange rule, body, footer with logo, phone, email and slogan.
+// The DIYSEO page both PDFs share: title and logo, orange rule, body, footer like the intake page: signature box with logo, then the slogan.
 // same look as the client notes PDF (client-notes skill): brand fonts, Arial if the PDF maker has none
 // Google's PDF maker doesn't pass text color into table cells (they came out black), so each cell sets navy itself
 function pdfPage(title, business, body) {
@@ -380,18 +380,20 @@ function pdfPage(title, business, body) {
     '<td><div style="color:#446386;font-size:20px;font-weight:bold">' + pdfEsc(title) + '</div>' +
     '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td>' +
     '<td style="text-align:right"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td></tr></table>' + body +
-    '<table style="width:100%;margin-top:22px;border-top:3px solid #dc763a;color:#446386"><tr><td style="padding-top:8px;width:48px;vertical-align:top"><img src="data:image/png;base64,' + logo + '" width="40" height="40"></td><td style="padding-top:8px;vertical-align:top">' + pdfSig() + '</td>' +
-    '<td style="padding-top:8px;text-align:right;font-weight:bold;line-height:1.25"><div style="display:inline-block;text-align:left"><span style="color:#dc763a">No budget.</span><br>No tech skills.<br><span style="color:#1c2d3d">No problem.</span></div></td></tr></table></div>';
+    pdfSig(logo) +
+    '<div style="text-align:center;font-size:16px;font-weight:bold;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
 }
 
-// Footer text, styled like the signature at the end of the intake page (its paper colors): serif name, small caps labels, serif orange links
-function pdfSig() {
-  const label = t => '<td style="padding:2px 10px 2px 0;font-size:9px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#1c2d3d">' + t + '</td>';
-  const link = (href, t) => '<td style="padding:2px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:12px;font-weight:bold;letter-spacing:1px;color:#dc763a;text-decoration:underline">' + t + '</a></td>';
-  return '<div style="padding-left:10px;border-left:3px solid #dc763a">' +
-    '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:16px;font-weight:bold;color:#446386">Diana M. Leff</div>' +
-    '<div style="font-size:9px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#1c2d3d;margin:2px 0 4px">Owner / Operator · DIYSEO</div>' +
-    '<table style="border-collapse:collapse"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table></div>';
+// Footer: the same signature box as the end of the intake page (blue box, cream name, orange links, logo right), slogan under it
+function pdfSig(logo) {
+  const label = t => '<td style="padding:6px 14px 6px 0;font-size:10px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#c2cfda">' + t + '</td>';
+  const link = (href, t) => '<td style="padding:6px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;letter-spacing:1px;color:#ff9b5d;text-decoration:none;border-bottom:2px solid #c2cfda;padding-bottom:2px">' + t + '</a></td>';
+  return '<table style="width:100%;margin:22px 0 10px;background:#446386;border-radius:8px"><tr>' +
+    '<td style="padding:16px 18px;vertical-align:middle"><div style="padding-left:12px;border-left:3px solid #ff9b5d">' +
+    '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:19px;font-weight:bold;letter-spacing:5px;color:#f7f0df">Diana M. Leff</div>' +
+    '<div style="font-size:10px;font-weight:bold;text-transform:uppercase;color:#c2cfda;margin:4px 0 10px">Owner / Operator · DIYSEO</div>' +
+    '<table style="border-collapse:collapse"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table></div></td>' +
+    '<td style="padding:16px 18px;text-align:right;vertical-align:middle"><img src="data:image/png;base64,' + logo + '" width="90" height="90"></td></tr></table>';
 }
 
 // v1 client notes (same sections as the client-notes skill), as vN-<Folder>-notes.md plus a PDF, beside the answers.
