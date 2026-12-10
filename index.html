@@ -47,6 +47,7 @@
   label.field { display:grid; grid-template-columns:170px 1fr; gap:8px; align-items:end; margin:6px 0; }
   label.box { margin:2px 0 10px 89px; }
   .hrow { display:grid; grid-template-columns:44px 1fr auto 1fr auto; gap:8px; align-items:center; margin:6px 0; }
+  .hrow[hidden], button.copy[hidden] { display:none; }
   .hrow select { width:100%; min-width:0; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; }
   .hrow select:focus { outline:none; border-bottom:2px solid var(--blue); }
   .hrow select:disabled { opacity:.35; }
@@ -298,9 +299,11 @@ fetch('v44-intake-form-google.gs').then(r => r.text()).then(src => {
       pl.className = 'upload'; pl.append('Or upload a photo of your hours sign', photo); card.append(pl);
       const join = () => {
         const pic = photo.files.length > 0;
-        rows.forEach(r => [r.open, r.close].forEach(x => x.required = !pic && !r.c.checked));
-        t.value = rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n')
-          + (notes.value.trim() ? '\nNotes: ' + notes.value.trim() : '') + (pic ? '\nHours photo uploaded (in their folder)' : '');
+        // with a photo the day rows fold away and their times stay out of the answer (and the PDF)
+        rows.forEach(r => { r.open.parentNode.hidden = pic; [r.open, r.close].forEach(x => x.required = !pic && !r.c.checked); });
+        copy.hidden = pic;
+        t.value = (pic ? 'Hours photo uploaded (in their folder)' : rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n'))
+          + (notes.value.trim() ? '\nNotes: ' + notes.value.trim() : '');
       };
       // click: the × that removes a file fires no change, only a click
       card.addEventListener('input', join); card.addEventListener('change', join); card.addEventListener('click', join);
