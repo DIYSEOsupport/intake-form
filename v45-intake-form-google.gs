@@ -76,7 +76,7 @@ function createDiyseoForm() {
   ]);
   ifYes('Website address');
   hours('What are your business hours?',
-    'Pick open and close times, or tick Closed. Closing after midnight is fine.');
+    'Upload a photo or file of your hours, or tick the box to fill in the chart.');
   para('What makes your business different from others nearby?',
     'e.g. family-owned since 1998, live music Fridays, happy hour 4–7pm, free estimates');
   checks('What is the overall vibe? Pick up to 2.', [
@@ -541,7 +541,7 @@ function syncLiveForm() {
   }
   if (!find('What are your business hours?')) {
     const hours = form.addParagraphTextItem().setTitle('What are your business hours?')
-      .setHelpText('Pick open and close times, or tick Closed. Closing after midnight is fine.').setRequired(true);
+      .setHelpText('Upload a photo or file of your hours, or tick the box to fill in the chart.').setRequired(true);
     form.moveItem(hours.getIndex(), find('ZIP').getIndex() + 1);
   }
   // v31: hours under the domain question; Online only box under Business address (address optional in the form)
