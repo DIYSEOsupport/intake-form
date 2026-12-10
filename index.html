@@ -57,8 +57,8 @@
   .ex.note { margin:4px 0 0; }
   .ex.note.back { margin-top:10px; font-weight:700; color:var(--orange); }
   textarea { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; resize:vertical; }
-  textarea, input[type=email], input[type=text] { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; }
-  textarea:focus, input[type=email]:focus, input[type=text]:focus { outline:none; border-bottom:2px solid var(--blue); }
+  textarea, input[type=email], input[type=tel], input[type=text] { width:100%; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; }
+  textarea:focus, input[type=email]:focus, input[type=tel]:focus, input[type=text]:focus { outline:none; border-bottom:2px solid var(--blue); }
   label { display:flex; align-items:center; gap:8px; margin:0; }
   .opts { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:4px 12px; }
   .opts.list { grid-template-columns:1fr; } /* under 5 choices: one per line */
@@ -132,7 +132,7 @@
     .sig-name { font-size:20px; }
   }
 </style>
-<link rel="preload" href="v41-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="v43-intake-form-google.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -167,7 +167,7 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v41-intake-form-google.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v43-intake-form-google.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
 // saved answers and selected file names live in this browser (IndexedDB)
 // shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script and map the old order over (see migrate)
@@ -195,7 +195,7 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v42-intake-form-google.gs').then(r => r.text()).then(src => {
+fetch('v43-intake-form-google.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
@@ -293,9 +293,17 @@ fetch('v42-intake-form-google.gs').then(r => r.text()).then(src => {
       copy.addEventListener('click', () => { rows.slice(1, 5).forEach(r => { if (r.c.checked !== rows[0].c.checked) r.c.click(); r.open.value = rows[0].open.value; r.close.value = rows[0].close.value; }); card.dispatchEvent(new Event('input')); });
       card.append(copy);
       const notes = row(card, 'Notes'); notes.placeholder = 'e.g. closed holidays, summer hours, lunch 12–1';
-      const join = () => t.value = rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n')
-        + (notes.value.trim() ? '\nNotes: ' + notes.value.trim() : '');
-      card.addEventListener('input', join); card.addEventListener('change', join);
+      // or a photo of their hours sign instead of the rows: uploaded with the other files, and the times are no longer required
+      const pl = document.createElement('label'), photo = document.createElement('input'); photo.type = 'file'; photo.multiple = true; photo.accept = 'image/*,.pdf';
+      pl.className = 'upload'; pl.append('Or upload a photo of your hours sign', photo); card.append(pl);
+      const join = () => {
+        const pic = photo.files.length > 0;
+        rows.forEach(r => [r.open, r.close].forEach(x => x.required = !pic && !r.c.checked));
+        t.value = rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n')
+          + (notes.value.trim() ? '\nNotes: ' + notes.value.trim() : '') + (pic ? '\nHours photo uploaded (in their folder)' : '');
+      };
+      // click: the × that removes a file fires no change, only a click
+      card.addEventListener('input', join); card.addEventListener('change', join); card.addEventListener('click', join);
     }
     else if (m[1] === 'para') { const t = document.createElement('textarea'); t.required = true; t.dataset.i = i; card.append(t); }
     else if (m[1] !== 'choice' && m[1] !== 'checks') { const t = document.createElement('input'); t.type = 'text'; t.required = m[1] === 'text' && !opt; t.dataset.i = i; card.append(t); }
@@ -412,7 +420,7 @@ fetch('v42-intake-form-google.gs').then(r => r.text()).then(src => {
   });
 }).catch(ready);
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v41-intake-form-google.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v43-intake-form-google.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
   entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.627647688","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.1977734752","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1756898861","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
