@@ -1,4 +1,4 @@
-// v45-intake-form-google.gs
+// v50-intake-form-google.gs
 /**
  * DIYSEO Intake Form: the live Google Form, its responses Sheet, the emails, and the file uploads (doPost).
  *
@@ -370,18 +370,29 @@ function answerCell(q, v) {
     pdfEsc(v).replace(/(?<![@\w.\/])((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s<,]*)?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/gi,
       (m, url, mail) => mail ? pdfLink('mailto:' + mail, mail) : pdfLink(/^https?:/i.test(url) ? url : 'https://' + url, url)).replace(/\n/g, '<br>');
 }
-// The DIYSEO page both PDFs share: title and logo, orange rule, body, footer with logo, phone, email and slogan.
+// The DIYSEO page both PDFs share: title and logo, orange rule, body, footer like the intake page: signature box with logo, then the slogan.
 // same look as the client notes PDF (client-notes skill): brand fonts, Arial if the PDF maker has none
 // Google's PDF maker doesn't pass text color into table cells (they came out black), so each cell sets navy itself
 function pdfPage(title, business, body) {
   const logo = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/logo-small.png').getContent());
   return '<div style="font-family:Inter,\'Google Sans\',Roboto,Arial,sans-serif;color:#1c2d3d;font-size:12px;line-height:1.45">' +
     '<table style="width:100%;border-bottom:3px solid #dc763a;margin-bottom:14px"><tr>' +
+    // logo on the left, opposite the footer's logo on the right
+    '<td style="width:76px"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td>' +
     '<td><div style="color:#446386;font-size:20px;font-weight:bold">' + pdfEsc(title) + '</div>' +
-    '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td>' +
-    '<td style="text-align:right"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td></tr></table>' + body +
-    '<table style="width:100%;margin-top:22px;border-top:3px solid #dc763a;color:#446386"><tr><td style="padding-top:8px;width:48px;vertical-align:top"><img src="data:image/png;base64,' + logo + '" width="40" height="40"></td><td style="padding-top:8px;vertical-align:top">DIYSEO · Call/Text ' + pdfLink('tel:+19415003707', '941.500.3707') + ' · ' + pdfLink('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</td>' +
-    '<td style="padding-top:8px;text-align:right;font-weight:bold;line-height:1.25"><div style="display:inline-block;text-align:left"><span style="color:#dc763a">No budget.</span><br>No tech skills.<br><span style="color:#1c2d3d">No problem.</span></div></td></tr></table></div>';
+    '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td></tr></table>' + body +
+    pdfSig() +
+    '<div style="text-align:center;font-size:16px;font-weight:bold;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
+}
+
+// Footer: a picture of the intake page's blue signature box (Google's PDF maker drops backgrounds and thick borders),
+// then the phone and email as real text so they stay tappable (v50)
+function pdfSig() {
+  const box = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/footer-box.png').getContent());
+  const label = t => '<td style="padding:4px 14px 4px 0;font-size:10px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#446386">' + t + '</td>';
+  const link = (href, t) => '<td style="padding:4px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;letter-spacing:1px;color:#dc763a">' + t + '</a></td>';
+  return '<div style="margin:22px 0 6px"><img src="data:image/png;base64,' + box + '" style="width:100%"></div>' +
+    '<table style="border-collapse:collapse;margin:0 0 10px 14px"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table>';
 }
 
 // v1 client notes (same sections as the client-notes skill), as vN-<Folder>-notes.md plus a PDF, beside the answers.
