@@ -74,7 +74,11 @@ STILL TO DO (needs the CLI)
  1b. After changing a design, export it (PDF/PNG) into the branding
     folder so the folder stays the single source of truth.
  1c. Make Claude Code pull from GitHub automatically every time it
-    starts (e.g. a SessionStart hook running git pull in ~/intake-form).
+    starts: a SessionStart hook in ~/.claude/settings.json that runs a
+    script checking EVERY git repo folder in the Linux home folder.
+    For each: git pull --ff-only; skip (and report) any folder with
+    uncommitted local changes; print a short report of which repos
+    changed so Claude tells the user at the start of the session.
     GitHub repo DIYSEOsupport/intake-form is the sync point between
     Claude mobile and the Chromebook Linux ~/intake-form folder.
     Push when done working.
