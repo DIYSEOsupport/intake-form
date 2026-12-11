@@ -1,4 +1,4 @@
-// v53-intake-form-google.gs
+// v53-intake-form.gs
 /**
  * DIYSEO Intake Form: the live Google Form, its responses Sheet, the emails, and the file uploads (doPost).
  *
