@@ -73,6 +73,11 @@ STILL TO DO (needs the CLI)
     DIYSEO design work.
  1b. After changing a design, export it (PDF/PNG) into the branding
     folder so the folder stays the single source of truth.
+ 1c. Make Claude Code pull from GitHub automatically every time it
+    starts (e.g. a SessionStart hook running git pull in ~/intake-form).
+    GitHub repo DIYSEOsupport/intake-form is the sync point between
+    Claude mobile and the Chromebook Linux ~/intake-form folder.
+    Push when done working.
  2. In each Claude Project used for DIYSEO, turn on "Use account memory".
  3. Archive old DIYSEO logo/brand files outside the branding folder.
     Undecided: which files count as old; Archive folder or delete.
@@ -84,3 +89,5 @@ NOTES
    didn't create. Do those changes in Drive or the CLI.
  - Claude chats load the DIYSEO notes automatically; a new chat won't
    open the artifacts unless you mention them.
+ - The Drive copy of this folder ("Intake-form drive") is being deleted.
+   GitHub is the only shared copy now.
