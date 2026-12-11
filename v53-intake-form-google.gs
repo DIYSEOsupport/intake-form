@@ -1,4 +1,4 @@
-// v48-intake-form-google.gs
+// v53-intake-form-google.gs
 /**
  * DIYSEO Intake Form: the live Google Form, its responses Sheet, the emails, and the file uploads (doPost).
  *
@@ -209,7 +209,7 @@ function sendConfirmation(e) {
   // the business's folder gets a copy of the answers PDF; your email links to it
   const { answers, get } = answersOf(e.source, e.response);
   const folder = folderForAnswers(get);
-  folder.createFile(answersPdf(get('Business name'), answers));
+  folder.createFile(answersPdf(get('Business name'), answers, folder));
   // v1 notes for Claude and you, right away; later versions come from the client-notes skill
   try { writeNotes(folder, get, answers, e.response.getRespondentEmail()); } catch (err) { console.error('notes: ' + err.message); }
   // your new-submission email first, so it goes out even when the client's is skipped
@@ -254,8 +254,10 @@ function phoneText(v) {
   return d.length === 10 ? d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6) : String(v);
 }
 const telHref = v => 'tel:+1' + String(v).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-function answersPdf(business, answers) {
-  return HtmlService.createHtmlOutput(answersHtml(business, answers)).getAs('application/pdf')
+// the PDF ends with the names of the files they uploaded, for their reference (the answers PDF and notes are ours)
+function answersPdf(business, answers, folder) {
+  const sent = []; for (const files = folder.getFiles(); files.hasNext();) { const n = files.next().getName(); if (!/-notes\.(md|pdf)$|DIYSEO website form answers\.pdf$/.test(n)) sent.push(n); }
+  return HtmlService.createHtmlOutput(answersHtml(business, answers.concat([['Files you uploaded', sent.join(', ') || '—']]))).getAs('application/pdf')
     .setName((business ? business.replace(/[\\/:*?"<>|]/g, '') + ' - ' : '') + 'DIYSEO website form answers.pdf');
 }
 
@@ -272,7 +274,7 @@ function confirmationEmail(form, response) {
       'Diana M. Leff, owner/operator\nDIYSEO\nCall/Text: 941.500.3707\nDIYSEO.support@gmail.com\nNo budget. No tech skills. No problem.',
     htmlBody: confirmationHtml(get('Contact name'), forBiz),
     // the answers go in a PDF so the email stays short on phones
-    attachments: [answersPdf(business, answers)],
+    attachments: [answersPdf(business, answers, folderForAnswers(get))],
   };
 }
 
@@ -286,7 +288,7 @@ function ownerAlert(form, response, files) {
     body: 'New submission\n\n' + [business, contact, phone && phoneText(phone), email, place].filter(Boolean).join('\n') +
       '\n\nResponses Sheet: ' + sheet + (files ? '\nTheir folder: ' + files : '') + '\n\nAll answers are in the attached PDF. Reply to write to the client.',
     htmlBody: alertHtml({ business, contact, phone, email, place, files }),
-    attachments: [answersPdf(business, answers)] };
+    attachments: [answersPdf(business, answers, folderForAnswers(get))] };
   if (email) msg.replyTo = email;
   return msg;
 }
@@ -360,20 +362,32 @@ function brandedHtml(inner) {
 function answersHtml(business, answers) {
   const rows = answers.map(([q, v]) => '<tr><td style="padding:7px 12px 7px 0;border-bottom:1px dotted #446386;vertical-align:top;color:#446386;font-weight:bold;width:40%">' +
     pdfEsc(q) + '</td><td style="padding:7px 0;border-bottom:1px dotted #446386;vertical-align:top;color:#1c2d3d">' + answerCell(q, v) + '</td></tr>').join('');
-  return pdfPage('Website form answers', business, '<table style="width:100%;border-collapse:collapse">' + rows + '</table>');
+  return pdfPage('Website form answers', business, '<table style="width:100%;border-collapse:collapse">' + rows + '</table>',
+    footerGap(answers.map(([q, v]) => [q, /business hours\?$/.test(q) ? hoursText(v) : v])));
 }
 const pdfEsc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-// web addresses, emails and the phone number open when tapped in the PDF
+// web addresses, emails and the phone number open when tapped in the PDF; file names (logo.png) stay plain text
 const pdfLink = (href, text) => '<a href="' + href + '" style="color:#446386">' + text + '</a>';
 function answerCell(q, v) {
+  if (/business hours\?$/.test(q)) v = hoursText(v);
   return q === 'Phone' && v ? pdfLink(telHref(v), pdfEsc(phoneText(v))) :
     pdfEsc(v).replace(/(?<![@\w.\/])((?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s<,]*)?)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/gi,
-      (m, url, mail) => mail ? pdfLink('mailto:' + mail, mail) : pdfLink(/^https?:/i.test(url) ? url : 'https://' + url, url)).replace(/\n/g, '<br>');
+      (m, url, mail) => mail ? pdfLink('mailto:' + mail, mail) : /^[^/]+\.(jpe?g|png|gif|webp|heic|heif|pdf)$/i.test(url) ? m : pdfLink(/^https?:/i.test(url) ? url : 'https://' + url, url)).replace(/\n/g, '<br>');
+}
+// The hours chart arrives as 7 lines (Mon: 9:00 AM – 5:00 PM ...). Days in a row with the same times share one entry,
+// all on one line (Mon–Sat 9 AM – 5 PM · Sun Closed), so the PDF is shorter and the footer stays on the last page
+function hoursText(v) {
+  const groups = [], other = [];
+  String(v).split('\n').forEach(l => {
+    const m = l.match(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun): (.*)$/), g = groups[groups.length - 1];
+    if (!m) other.push(l); else if (g && g.t === m[2]) g.last = m[1]; else groups.push({ first: m[1], last: m[1], t: m[2] });
+  });
+  return [groups.map(g => (g.first === g.last ? g.first : g.first + '–' + g.last) + ' ' + (g.t.replace(/:00/g, '') || '—')).join(' · '), ...other].filter(Boolean).join('\n');
 }
 // The DIYSEO page both PDFs share: title and logo, orange rule, body, footer like the intake page: signature box with logo, then the slogan.
 // same look as the client notes PDF (client-notes skill): brand fonts, Arial if the PDF maker has none
 // Google's PDF maker doesn't pass text color into table cells (they came out black), so each cell sets navy itself
-function pdfPage(title, business, body) {
+function pdfPage(title, business, body, gap = 22) {
   const logo = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/logo-small.png').getContent());
   return '<div style="font-family:Inter,\'Google Sans\',Roboto,Arial,sans-serif;color:#1c2d3d;font-size:12px;line-height:1.45">' +
     '<table style="width:100%;border-bottom:3px solid #dc763a;margin-bottom:14px"><tr>' +
@@ -381,21 +395,32 @@ function pdfPage(title, business, body) {
     '<td style="width:76px"><img src="data:image/png;base64,' + logo + '" width="64" height="64"></td>' +
     '<td><div style="color:#446386;font-size:20px;font-weight:bold">' + pdfEsc(title) + '</div>' +
     '<div style="color:#1c2d3d">' + (business ? pdfEsc(business) + ' · ' : '') + Utilities.formatDate(new Date(), 'America/New_York', 'MMMM d, yyyy') + '</div></td></tr></table>' + body +
-    pdfSig(logo) +
-    '<div style="text-align:center;font-size:16px;font-weight:bold;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
+    pdfSig(gap) +
+    '<div style="text-align:center;font-size:17px;font-weight:800;letter-spacing:-.02em;color:#1c2d3d"><span style="color:#dc763a">No budget.</span> <span style="color:#446386">No tech skills.</span> No problem.</div></div>';
 }
 
-// Footer: the same signature box as the end of the intake page (blue box, cream name, orange links, logo right), slogan under it
-// Google's PDF maker drops a table's background, so each cell sets the blue itself (v47)
-function pdfSig(logo) {
-  const label = t => '<td style="padding:6px 14px 6px 0;font-size:10px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#c2cfda">' + t + '</td>';
-  const link = (href, t) => '<td style="padding:6px 0"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:13px;font-weight:bold;letter-spacing:1px;color:#ff9b5d;text-decoration:none;border-bottom:2px solid #c2cfda;padding-bottom:2px">' + t + '</a></td>';
-  return '<table style="width:100%;margin:22px 0 10px;background:#446386;border-radius:8px" bgcolor="#446386"><tr>' +
-    '<td bgcolor="#446386" style="background:#446386;padding:16px 18px;vertical-align:middle"><div style="padding-left:12px;border-left:3px solid #ff9b5d">' +
-    '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:19px;font-weight:bold;letter-spacing:5px;color:#f7f0df">Diana M. Leff</div>' +
-    '<div style="font-size:10px;font-weight:bold;text-transform:uppercase;color:#c2cfda;margin:4px 0 10px">Owner / Operator · DIYSEO</div>' +
-    '<table style="border-collapse:collapse"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table></div></td>' +
-    '<td bgcolor="#446386" style="background:#446386;padding:16px 18px;text-align:right;vertical-align:middle"><img src="data:image/png;base64,' + logo + '" width="90" height="90"></td></tr></table>';
+// Footer: a picture of the intake page's blue signature box (Google's PDF maker drops backgrounds and thick borders),
+// with the phone and email laid over it as real text so they stay tappable. The PDF's text area is 681px wide, the
+// same as the page's box, so the text uses the page's sizes. Picture is 680x137 (shorter padding than the page); the
+// contact lines start 70px down and 40px in, so the % margins (of the width) put them there. Cream text: Google dims
+// text over the picture and the orange came out unreadable (v53). gap: the space above it, so it sits at the page bottom
+function pdfSig(gap) {
+  const box = Utilities.base64Encode(UrlFetchApp.fetch('https://diyseosupport.github.io/intake-form/v3-footer-box.png').getContent());
+  const label = t => '<td style="padding:2px 14px 2px 0;line-height:25px;font-size:13px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#c2cfda">' + t + '</td>';
+  const link = (href, t) => '<td style="padding:2px 0;line-height:25px"><a href="' + href + '" style="font-family:Georgia,\'Times New Roman\',serif;font-size:17px;font-weight:bold;letter-spacing:.09em;color:#f7f0df;text-decoration:none;border-bottom:2px solid #c2cfda;padding-bottom:3px">' + t + '</a></td>';
+  return '<div style="margin:' + gap + 'px 0 0"><img src="data:image/png;base64,' + box + '" style="width:100%;display:block"></div>' +
+    '<table style="border-collapse:collapse;margin:-9.9% 0 2% 6%"><tr>' + label('Call/Text') + link('tel:+19415003707', '941.500.3707') + '</tr><tr>' + label('Email') + link('mailto:DIYSEO.support@gmail.com', 'DIYSEO.support@gmail.com') + '</tr></table>';
+}
+
+// Google's PDF maker can't pin the footer to the page bottom, so the space above it is worked out from the answers
+// (measured on Test52): A4 text area 1027px tall, header 94px, a row is 15px + 18px a line, and lines wrap at about
+// 33 characters (question) and 64 (answer). The footer and slogan are about 170px.
+// shortcut: wrapping is counted in characters, not real text widths; if a footer spills to a new page, lower the 64
+function footerGap(answers) {
+  const wrap = (s, n) => String(s).split('\n').reduce((t, l) => { let k = 1, w = 0; l.split(' ').forEach(x => { if (w && w + 1 + x.length > n) { k++; w = x.length; } else w += (w ? 1 : 0) + x.length; }); return t + k; }, 0);
+  let y = 94;
+  answers.forEach(([q, v]) => { const h = 15 + 18 * Math.max(wrap(q, 33), wrap(v, 64)); if (y + h > 1027) y = 0; y += h; });
+  return Math.max(14, 1027 - y - 170 - 20); // 20px spare; no room left: 14px, and the footer starts the next page
 }
 
 // v1 client notes (same sections as the client-notes skill), as vN-<Folder>-notes.md plus a PDF, beside the answers.
