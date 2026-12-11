@@ -73,25 +73,19 @@ STILL TO DO (needs the CLI)
     DIYSEO design work.
  1b. After changing a design, export it (PDF/PNG) into the branding
     folder so the folder stays the single source of truth.
- 1c. Make Claude Code pull from GitHub automatically every time it
-    starts: a SessionStart hook in ~/.claude/settings.json that runs a
-    script checking EVERY git repo folder in the Linux home folder.
-    For each: git pull --ff-only; skip (and report) any folder with
-    uncommitted local changes; print a short report of which repos
-    changed so Claude tells the user at the start of the session.
-    GitHub repo DIYSEOsupport/intake-form is the sync point between
-    Claude mobile and the Chromebook Linux ~/intake-form folder.
-    Push when done working.
- 1d. Turn every prompt in the "My Prompts" library (claude.ai artifact
-    https://claude.ai/artifact/7sPaRKDsDh3E9injyFenLJ) into a slash
-    command with the prefix /p: (files in ~/.claude/commands/p/, so
-    web-design-1-art-direction.md runs as /p:web-design-1-art-direction).
-    Blanks like [business name] can be typed after the command.
-    Keep the commands matched to the library on each sync (add new,
-    archive deleted). Keep the library names exactly (no shortening).
  2. In each Claude Project used for DIYSEO, turn on "Use account memory".
  3. Archive old DIYSEO logo/brand files outside the branding folder.
     Undecided: which files count as old; Archive folder or delete.
+
+------------------------------------------------------------
+DONE
+ 1c. Start-up GitHub pull of every repo in the Linux home folder
+     (hook git-pull-all.sh). Done 2026-12-11, per v9-home-handover.
+ 1d. Saved prompts as slash commands. Done 2026-12-11, per
+     v9-home-handover, as /p-<name> (~/.claude/commands/p-<name>.md),
+     not /p: (owner rule 2026-12-11; /p: was tried and archived).
+ 4.  Georgia leftover in index.html switched to Inter. Done
+     2026-12-11 (commit fd13893).
 
 NOTES
  - The Claude Drive connector usually can't edit, move or trash files it
