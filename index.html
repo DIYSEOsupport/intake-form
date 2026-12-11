@@ -28,7 +28,7 @@
   .q::after { content:" *"; color:var(--orange); }
   .q.section:not(.req)::after, .q.optional::after { content:none; } /* section boxes (Business info) are all required lines: star on the title */
   #qs .card > .q { font-size:20px; color:var(--blue); } /* every question title looks like a header */
-  .card .body { max-height:0; overflow:hidden; font-family:Georgia,"Times New Roman",serif; } /* inside each card: Georgia; titles keep the system font */
+  .card .body { max-height:0; overflow:hidden; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; } /* inside each card: Inter; titles keep the system font */
   .card.open .body { max-height:none; overflow:visible; }
   #qs .card > .q { cursor:pointer; margin:0; }
   #qs .card > .body > .ex:first-child { margin-top:5px; } /* card title has no bottom margin: same 5px gap as questions inside a box */
@@ -138,7 +138,7 @@
   }
 </style>
 <link rel="preload" href="v55-intake-form.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
 <img id="loading" src="logo-small.webp?v=12" alt="Loading">
