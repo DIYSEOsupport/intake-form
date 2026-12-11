@@ -1,0 +1,86 @@
+DIYSEO LETTERHEAD + BUSINESS CARD - HANDOVER (2026-12-11)
+
+SCOPE
+ DIYSEO work only. Do not change the branding of other projects
+ (Charlotte County directory, client websites).
+
+SOURCE OF TRUTH
+ Google Drive shared folder "DIYSEO branding drive" (23 files as of
+ 2026-12-11). Follow DIYSEO-brand-colors-fonts.pdf in that folder.
+ Ignore older brand/logo files anywhere else in Drive.
+
+BRAND RULES (from DIYSEO-brand-colors-fonts.pdf)
+ Colors (only these 4):
+  Cog Blue   #446386  main: headings, buttons, logo blue
+  Orange     #dc763a  accent, logo "SEO"
+  Dark Navy  #1c2d3d  text
+  Cream      #f6efd9  background, logo cream
+ Font: Inter for headings and text. Google Sans / Roboto only for the
+  Google review card.
+ Slogan: "No budget. No tech skills. No problem."
+  "No budget." Orange, "No tech skills." Cog Blue, "No problem." Dark Navy
+ Logo: DIYSEO-logo.svg is the master; the lettering is artwork, not a font.
+
+APPROVED EXCEPTION (footer / header light text)
+ #c2cfda (light blue-gray: labels) and #f7f0df (cream: name, phone,
+ email) may be used on Cog Blue. Fonts must still be brand fonts (Inter).
+
+------------------------------------------------------------
+LETTERHEAD
+ Claude artifact (Design canvas): https://claude.ai/artifact/A8vzr52x3tZgrJAUNo33Du
+ US Letter, 816 x 1056 px, exports to PDF.
+ Header (full width, no borders, about 160 px tall):
+  - Cog Blue band, edge to edge
+  - Thin vertical Orange line (4 px) on the left
+  - "Diana M. Leff" Inter 26px bold, #f7f0df
+  - "OWNER / OPERATOR · DIYSEO" Inter 13px bold caps, #c2cfda
+  - One line: CALL/TEXT 941.500.3707 (tel:+19415003707)
+              EMAIL DIYSEO.support@gmail.com (mailto)
+    labels #c2cfda 12px, values #f7f0df 15px bold, no underlines
+  - Round logo DIYSEOlogo.png, 96 px, on the right
+  - Cream (#f6efd9) strip under the blue with the slogan, 16px extra bold
+ Body: placeholders [Date], [Recipient...], Dear [Name], [Letter text],
+  sign-off "Sincerely, Diana M. Leff, Owner / Operator, DIYSEO".
+  Inter 15px Dark Navy, white page.
+ History: started with form-header.png banner on top and v3-footer-box.png
+  at the bottom; banner removed, footer moved up, then rebuilt as real
+  text (so the name is Inter, not serif) and made full width.
+
+------------------------------------------------------------
+BUSINESS CARD  (approved "good for now")
+ Claude artifact (Design canvas): https://claude.ai/artifact/EVPJ1BuLkBKqyPf3VoiA2z
+ One-sided, US standard 3.5 x 2 in (336 x 192 px). No bleed added yet.
+ - Cog Blue background, NO orange vertical line
+ - Name Inter 18px bold #f7f0df; title 10.5px bold caps #c2cfda
+ - Short Orange separator (2 px) under the title, spanning
+   "/ OPERATOR ·" (left 46 px, width 72 px)
+ - Phone and email on separate lines, spaced out (8 px apart)
+ - Round logo DIYSEOlogo.png, 72 px, on the right
+ - Cream strip at the bottom with the slogan, 12px extra bold
+ Open question: does the print shop need bleed?
+
+------------------------------------------------------------
+FOOTER FILES (in "DIYSEO branding drive")
+ v3-footer-box.png, footer-overlay.html, footer-handover.txt.
+ v3-footer-box.png has the name in a serif font (part of the picture).
+ A new picture (v4-footer-box.png) would be needed to make it Inter.
+
+------------------------------------------------------------
+STILL TO DO (needs the CLI)
+ 1. Put the DIYSEO brand in ~/.claude/CLAUDE.md (not ~/AGENTS.md, which
+    is skipped when a project has its own CLAUDE.md). DIYSEO work only.
+    Tell it to check the "DIYSEO branding drive" folder before any
+    DIYSEO design work.
+ 1b. After changing a design, export it (PDF/PNG) into the branding
+    folder so the folder stays the single source of truth.
+ 2. In each Claude Project used for DIYSEO, turn on "Use account memory".
+ 3. Archive old DIYSEO logo/brand files outside the branding folder.
+    Undecided: which files count as old; Archive folder or delete.
+ 4. Footer: switch phone/email font from Georgia to Inter in
+    footer-overlay.html and intake script v53 (pdfSig()). Text only.
+
+NOTES
+ - The Claude Drive connector usually can't edit, move or trash files it
+   didn't create. Do those changes in Drive or the CLI.
+ - Claude chats load the DIYSEO notes automatically; a new chat won't
+   open the artifacts unless you mention them.
