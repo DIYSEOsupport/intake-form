@@ -92,9 +92,6 @@ STILL TO DO (needs the CLI)
  2. In each Claude Project used for DIYSEO, turn on "Use account memory".
  3. Archive old DIYSEO logo/brand files outside the branding folder.
     Undecided: which files count as old; Archive folder or delete.
- 4. Footer font: intake script v55 no longer uses Georgia. Fix the one
-    Georgia leftover in index.html (switch it to Inter). Text only.
-    (Earlier item about v53/footer-overlay.html is replaced by this.)
 
 NOTES
  - The Claude Drive connector usually can't edit, move or trash files it
