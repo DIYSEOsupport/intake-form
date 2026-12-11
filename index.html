@@ -16,7 +16,7 @@
   .hero img { width:346px; max-width:100%; border-radius:0; } /* form-header-logo.*: cropped from form-header.*, cream made transparent so the page dots show */
   .slogan { font-size:clamp(1.9rem,6vw,2.7rem); font-weight:800; letter-spacing:-.035em; line-height:1.1; color:var(--ink); } /* "No problem." dark navy, as in slogan.png */
   .slogan .orange { color:var(--orange); } .slogan .blue { color:var(--blue); }
-  .end-slogan { font-size:clamp(.95rem,3.8vw,1.35rem); letter-spacing:-.02em; text-align:center; margin:0 0 18px; } /* one line under the signature box */
+  .end-slogan { font-size:clamp(.8rem,3.4vw,1.05rem); letter-spacing:-.02em; text-align:center; margin:0 0 18px; padding:7px 12px; background:#f7f0df; border:1px solid #446386; border-top:0; border-radius:0 0 8px 8px; } /* cream band under the blue box, like the business card */
   img { width:100%; border-radius:8px 8px 0 0; display:block; }
   .card { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:20px 24px; margin-bottom:12px; }
   .intro { border-top:8px solid var(--blue); border-radius:0 0 8px 8px; text-align:center; }
@@ -80,17 +80,18 @@
   ul.files button { all:unset; cursor:pointer; margin-left:8px; color:var(--orange); font-weight:700; }
   a { color:var(--blue); text-decoration-color:var(--orange); transition:color .2s; }
   a:hover { color:var(--orange); }
-  .end-logo { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:20px 0 16px; padding:22px 24px; background:#446386; border-radius:8px; } /* logo blue, same as "No tech skills." */
-  /* footer signature: serif name, small-caps labels, dark text so it reads on paper */
-  .contact-links { text-align:left; padding-left:14px; border-left:3px solid #ff9b5d; }
-  .sig-name { display:inline-block; white-space:nowrap; font-family:Georgia,"Times New Roman",serif; font-size:24px; font-weight:700; color:#f7f0df; line-height:1.3; }
-  .sig-role { display:block; white-space:nowrap; font-size:13px; font-weight:600; text-transform:uppercase; color:#c2cfda; margin:6px 0 18px; }
-  .contact-links dl { display:grid; grid-template-columns:auto 1fr; gap:12px 14px; line-height:1.5; margin:0; font-size:16px; }
-  .contact-links dt { font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#c2cfda; align-self:center; }
-  .contact-links dd { margin:0; }
-  .contact-links a { font-family:Georgia,"Times New Roman",serif; font-size:17px; letter-spacing:.09em; color:#ff9b5d; font-weight:700; text-decoration:underline 2px #c2cfda; text-underline-offset:6px; font-variant-numeric:lining-nums tabular-nums; } /* spacing + low underline keep the dots in 941.500.3707 and .com clear */
-  .contact-links a:hover { color:#f7f0df; }
-  .end-logo img { width:120px; border-radius:50%; display:inline-block; }
+  /* footer: laid out like the DIYSEO business card (DIYSEO branding drive/DIYSEO-business-card.png): blue box, logo on the right, cream slogan band below */
+  .end-logo { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:20px 0 0; padding:12px 18px; background:#446386; border-radius:8px 8px 0 0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; } /* logo blue, same as "No tech skills." */
+  .contact-links { text-align:left; min-width:0; }
+  .sig-name { font-size:18px; font-weight:700; letter-spacing:.02em; color:#f7f0df; line-height:1.2; }
+  .sig-role { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#c2cfda; margin:3px 0 0; }
+  .sig-role::after { content:""; display:block; width:56px; border-top:2px solid var(--orange); margin:6px 0 6px 28px; } /* short orange rule, as on the card */
+  .contact-links dl { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; line-height:1.4; margin:0; }
+  .contact-links dt { font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#c2cfda; align-self:center; }
+  .contact-links dd { margin:0; min-width:0; }
+  .contact-links a { font-size:14px; font-weight:700; color:#f7f0df; text-decoration:underline 1px rgba(194,207,218,.5); text-underline-offset:3px; overflow-wrap:anywhere; }
+  .contact-links a:hover { color:#ff9b5d; }
+  .end-logo img { width:64px; border-radius:50%; display:block; }
 
   /* motion + brand glows (blue = 68,99,134 · orange = 220,118,58) */
   .card, button, label, img, textarea { transition:transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
@@ -113,9 +114,10 @@
   .print-only { display:none !important; }
   @media print { .print-only { display:block !important; } .end-logo .print-only { display:inline-block !important; } .screen-only { display:none !important; }
     .end-logo { break-inside:avoid; background:none; border:2px solid var(--blue); } /* no dark ink block on paper */
-    .sig-name { font-size:18pt; color:var(--blue); } .contact-links dl { font-size:12pt; } .sig-role, .contact-links dt { font-size:10pt; color:#000; }
+    .sig-name { font-size:14pt; color:var(--blue); } .sig-role, .contact-links dt { font-size:8pt; color:#000; }
     .contact-links a { color:#000; text-decoration-color:var(--blue); } .contact-links { border-left-color:var(--orange); } }
   button { background:var(--blue); color:var(--surface); border:0; padding:10px 24px; border-radius:4px; font-weight:600; display:block; margin:0 auto; }
+  #f > button { margin:24px auto 0; } /* Submit, above the footer */
   @media (max-width:600px) {
     body { padding:12px 8px; }
     .card { padding:16px; }
@@ -127,14 +129,15 @@
     .hrow label { grid-column:2 / -1; min-height:32px; } /* Closed under the times on phones */
     button.copy { width:auto; padding:10px 14px; }
     button { width:100%; padding:14px; }
-    .hero { justify-content:center; } /* stacked on phones: keep centered */
-    .end-logo { flex-direction:column; padding:22px 16px; } /* email needs the full width: logo goes under the signature */
-    .contact-links a[href^=mailto] { letter-spacing:.03em; font-size:min(17px, 3.5vw); overflow-wrap:anywhere; } /* Georgia on iPhone is wider: smaller email fits beside its label; wraps only as a last resort */
-    .end-logo img { width:84px; }
-    .sig-name { font-size:20px; }
+    .hero { flex-wrap:nowrap; gap:12px; margin:0 0 14px; } /* logo and slogan side by side: half the height of stacked */
+    .hero img { width:52vw; }
+    .hero .slogan { font-size:min(1.25rem, 5vw); }
+    .end-logo { padding:12px 14px; }
+    .contact-links a { font-size:min(14px, 3.6vw); }
+    .end-logo img { width:52px; }
   }
 </style>
-<link rel="preload" href="v53-intake-form.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="v54-intake-form.gs" as="fetch" crossorigin="anonymous"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -145,6 +148,7 @@
   <div class="card intro"><h1 id="title"></h1><div class="desc" id="desc"></div><p class="ex note">Your answers save on this device as you go. Come back anytime to finish. Files need to be uploaded again if you leave.</p></div>
   <form id="f">
   <div id="qs"></div>
+  <button>Submit</button>
   <!-- animated on screen, static (arrow pointing right way) when printed -->
   <div class="end-logo">
     <div class="contact-links">
@@ -155,13 +159,12 @@
     <div><a href="https://diyseosupport.github.io/" aria-label="DIYSEO home"><img class="screen-only" src="logo-small.webp?v=12" alt="DIYSEO"><img class="print-only" src="logo-small.png?v=12" alt="DIYSEO"></a></div>
   </div>
   <div class="slogan end-slogan"><span class="orange">No budget.</span> <span class="blue">No tech skills.</span> No problem.</div>
-  <button>Submit</button>
   </form>
 </main>
 <script>
 history.scrollRestoration = 'manual'; // always open at the top, never where the last visit left off
 let shown = false;
-const ready = () => { if (shown) return; shown = true; document.body.classList.add('ready'); scrollTo(0, 0); alignTo7(); };
+const ready = () => { if (shown) return; shown = true; document.body.classList.add('ready'); scrollTo(0, 0); };
 setTimeout(ready, 3000); // shortcut: shows the page after 3s even if a logo or font is still loading
 // both logos spin at the same speed (60 frames x 40ms) but each starts when it loads; restart them together
 addEventListener('load', () => {
@@ -169,7 +172,7 @@ addEventListener('load', () => {
   Promise.all(imgs.map(i => fetch(i.src).then(r => r.blob()).then(b => URL.createObjectURL(b))))
     .then(urls => imgs.forEach((i, k) => i.src = urls[k])).catch(() => {});
 });
-// Renders the questions straight from v53-intake-form.gs, so this preview never drifts from the real form.
+// Renders the questions straight from v54-intake-form.gs, so this preview never drifts from the real form.
 // shortcut: regex-parses the script's own simple call style; breaks if questions use other FormApp calls.
 // saved answers and selected file names live in this browser (IndexedDB)
 // shortcut: answers are matched by position, so a changed question list would misplace them; bump the name with the script and map the old order over (see migrate)
@@ -197,7 +200,7 @@ function row(card, label, ex, type) {
   const wrap = document.createElement('div'); const t = document.createElement('input'); t.type = type || 'text';
   wrap.append(t); l.append(sp, wrap); card.append(l); return t;
 }
-fetch('v53-intake-form.gs').then(r => r.text()).then(src => {
+fetch('v54-intake-form.gs').then(r => r.text()).then(src => {
   const unq = s => s.trim().replace(/^'|'$/g, '').replace(/\\n/g, '\n');
   document.getElementById('title').textContent = unq(src.match(/FormApp\.create\(('[^']*')/)[1]);
   document.getElementById('desc').textContent = [...src.match(/setDescription\(([\s\S]*?)\)\n/)[1].matchAll(/'([^']*)'/g)].map(m => unq(m[1])).join('');
@@ -433,7 +436,7 @@ fetch('v53-intake-form.gs').then(r => r.text()).then(src => {
   });
 }).catch(ready);
 
-// Sends answers into the Google Form. Fill in from the "Web page hookup" line v53-intake-form.gs logs.
+// Sends answers into the Google Form. Fill in from the "Web page hookup" line v54-intake-form.gs logs.
 // upload = the script's Web app URL (Deploy > New deployment), which saves files to Drive.
 const FORM = { action: 'https://docs.google.com/forms/d/e/1FAIpQLSdJChjJCtvJGhLbnMQYTz3blHP1-w0Q_DBZzh7oGHp6gPm_EQ/formResponse',
   entries: ["entry.1284486991","entry.1845794368","entry.1808104865","entry.1204183344","entry.627647688","entry.1917941457","entry.1966824509","entry.1603510142","entry.2120391349","entry.506718708","entry.1977734752","entry.874112115","entry.1130064354","entry.554834671","entry.952529347","entry.1694202908","entry.1155379874","entry.1343251447","entry.539286785","entry.671027169","entry.25345564","entry.902253481","entry.1322220690","entry.1601334154","entry.1568619265","entry.44499516","entry.488994648","entry.1219150207","entry.1840248397","entry.891164230","entry.2070671567","entry.1792139832","entry.1756898861","entry.1382665272","entry.378981137","entry.1157005882","entry.1703518487"],
@@ -502,25 +505,6 @@ document.getElementById('f').addEventListener('submit', async e => {
     scrollTo(0, 0);
   }, () => { btn.disabled = false; btn.textContent = 'Submit'; alert('Could not send. Please check your connection and try again.'); });
 });
-
-// footer: spread the name and title so their last letter ends right under the 7 of 941.500.3707
-function alignTo7() {
-  const tel = document.querySelector('.contact-links a[href^="tel:"]');
-  const ls = parseFloat(getComputedStyle(tel).letterSpacing) || 0;
-  const r = document.createRange(); r.selectNodeContents(tel);
-  const end = r.getBoundingClientRect().right - ls;
-  for (const el of document.querySelectorAll('.sig-name, .sig-role')) {
-    el.style.letterSpacing = '0px';
-    r.selectNodeContents(el);
-    const box = r.getBoundingClientRect(), n = el.textContent.length;
-    el.style.letterSpacing = (end - box.right) / (n - 1) + 'px';
-  }
-}
-alignTo7();
-document.fonts.ready.then(alignTo7);
-addEventListener('resize', alignTo7);
-addEventListener('beforeprint', alignTo7);
-addEventListener('afterprint', alignTo7);
 </script>
 </body>
 </html>
