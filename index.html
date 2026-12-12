@@ -445,6 +445,8 @@ const MAX_FILES = 20, MAX_BYTES = 10 * 1024 * 1024; // same limits as the script
 const val = label => [...document.querySelectorAll('.field')].find(l => l.firstChild.textContent === label)?.querySelector('input')?.value.trim() || '';
 // lead code from the lead email link (?c=...): the business's Drive folder for uploads and the answers PDF
 const code = (new URLSearchParams(location.search).get('c') || '').replace(/\W/g, '').slice(0, 12);
+// tells the lead app this lead opened the form (Leads tab "Clicked"); it only counts the first time
+if (code) fetch(FORM.upload + '?seen=' + code, { mode: 'no-cors' }).catch(() => {});
 document.getElementById('f').addEventListener('submit', async e => {
   e.preventDefault();
   // browsers can't require "at least one" checkbox, so check those groups here
