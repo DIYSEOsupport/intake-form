@@ -12,4 +12,4 @@ Rules:
 - DIYSEO branding applies to DIYSEO work only. Don't change the branding of other projects (Charlotte County directory, client websites).
 - Brand source of truth: `DIYSEO-brand-colors-fonts.pdf` in the Google Drive folder "DIYSEO branding drive".
 - Don't create or change anything until the user says so. Ask clarifying questions as needed. Never assume.
-- Commit and push only when the owner says so. The latest handovers and `CLAUDE.md` are always committed and pushed. Suggest commits and pushes when the owner may have missed one.
+- Commit and push only when the owner says so. `CLAUDE.md` is always committed and pushed; handovers go only to the private rules repo. Suggest commits and pushes when the owner may have missed one.
