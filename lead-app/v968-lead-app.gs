@@ -1,4 +1,4 @@
-// v31-lead-app.gs
+// v968-lead-app.gs
 /**
  * DIYSEO lead app: the page on your phone/computer where you send a business the intake form.
  * Lives in the same Apps Script project as the intake form script (vNN-intake-form-google.gs), as its own file:
@@ -169,8 +169,8 @@ function bounceHit(body, email) {
   return !!e && new RegExp('(?<![\\w.+-])' + e + '(?![\\w-])', 'i').test(body);
 }
 function testBounceHit() {
-  const b = 'Your message wasn\'t delivered to sevengrillportchartotte@gmail.com because the address couldn\'t be found.';
-  const got = [bounceHit(b, 'SevenGrillPortChartotte@gmail.com'), bounceHit(b, 'grillportchartotte@gmail.com'), bounceHit(b, ''), bounceHit(b, 'sevengrillportcharlotte@gmail.com')];
+  const b = 'Your message wasn\'t delivered to bakeryshoptypo@example.com because the address couldn\'t be found.';
+  const got = [bounceHit(b, 'BakeryShopTypo@example.com'), bounceHit(b, 'shoptypo@example.com'), bounceHit(b, ''), bounceHit(b, 'bakeryshop@example.com')];
   if (got.join() !== 'true,false,false,false') throw new Error('bounceHit broken: ' + got);
   Logger.log('OK');
 }
@@ -217,18 +217,6 @@ function bouncedEmail(r, sheet) {
   };
 }
 
-// Run once: undoes the extra intake form made by accident on Dec 3, 2026 (createDiyseoForm ran a second time).
-// Removes its 2 triggers and moves the form and its responses Sheet to Drive trash (restorable for 30 days).
-// The live form (1FAIpQLSdJChjJCtvJGhLbnMQ...) is never touched.
-function removeExtraIntakeForm() {
-  const formId = '1Ho4yps_27SfdGGujbcgAo6U6DWW0Xg69sosbjgJ5GKA', sheetId = '1CcOZ2HLCEdZYzubsW_k3IG1o6kt79BInV-0Q-E3RPS0';
-  if (liveForm().getId() === formId) throw new Error('That is the live form. Stopped.');
-  let n = 0;
-  ScriptApp.getProjectTriggers().forEach(t => { if ([formId, sheetId].includes(t.getTriggerSourceId())) { ScriptApp.deleteTrigger(t); n++; } });
-  [formId, sheetId].forEach(id => DriveApp.getFileById(id).setTrashed(true));
-  Logger.log('Removed ' + n + ' triggers. Extra form and Sheet are in Drive trash.');
-}
-
 // Run once after adding this file: removes the invite Google Form's trigger and moves the form to Drive trash
 // (restorable for 30 days; trashed forms stop taking answers). Found by name, so it works after the trigger is gone.
 // The client intake form is not touched. Safe to run twice.
@@ -246,9 +234,9 @@ function retireInviteForm() {
 // The email's opening line: one of these (Copy on the page puts it in "Write my own" to edit), or the owner's own.
 // {site} = "the <Business> website", {biz} = the business name. The page gets this same list.
 const INTROS = {
-  discussed: 'As we discussed, I\'m ready to start working on {site}.',
+  discussed: 'As we discussed, here\'s the next step for {site}. Once I know what you need, we can go over a quote.',
   following: 'Following up on our chat: I\'m ready to build {site} whenever you are.',
-  meeting: 'It was great meeting you. I\'d love to help {biz} get a website that brings in customers.',
+  meeting: 'It was great meeting you. If you\'d like a website for {biz}, here\'s the next step. Once I know what you need, we can go over a quote.',
   thanks: 'Thanks for asking about a website for {biz}. Here\'s the next step.',
 };
 const fillIntro = (t, b) => t.replace('{site}', b ? 'the ' + b + ' website' : 'your website').replace('{biz}', b || 'your business');
@@ -443,6 +431,11 @@ function send(force) {
 }
 f.addEventListener('submit', e => { e.preventDefault(); send(false); });
 recent(); saved();
+const askVoice = bad => {
+  const e = prompt((bad ? 'That did not save. ' : '') + 'Which Gmail do you use for Google Voice? It is saved privately in the script.');
+  if (e) google.script.run.withFailureHandler(() => askVoice(true)).voiceSet(e);
+};
+google.script.run.withSuccessHandler(n => { if (n) askVoice(); }).voiceNeeded();
 })();
 </script></body></html>`;
 
@@ -472,10 +465,12 @@ function aiRewrite(field, text, business) {
   if (!key) return { needKey: true };
   // notes are private: a plain clearer rewrite, no hooks or sales lines
   const style = field === 'notes' ? 'Give 3 different versions: clearer and shorter, plain words, no hooks, no sales lines, no emojis. ' :
-    'Give 3 different versions, each opening with a strong hook. Pick 3 different hook styles yourself, fresh each time (a question, a customer moment, ' +
-    'a local angle, a quick win, and so on); never repeat the same hook. Never make up facts or numbers. Mention small business and budget-friendly naturally (never name a price). ' +
-    'This is a website build only: never mention Google Maps or a Google Business Profile. Write like a quick text from a real person: casual, friendly, confident, never salesy, ' +
-    'short sentences, contractions. Never use emojis, dashes (\u2014 or \u2013), more than one exclamation mark, jargon, "unlock", "revolutionary", "elevate", ' +
+    'Give 3 different versions. The angle is a helpful offer of service, in the spirit of: "Hi, I build websites for local businesses and thought I could help with yours. ' +
+    'If it\'s useful, I\'m happy to show you some ideas. No worries if not." Say who I am and how I can help them, with no pressure and an easy out. Vary the wording between versions, do not copy the example. ' +
+    'No hooks, no pitch, no selling points, no urgency, no hype, no prices or budget talk. This is a paid service: never make it sound free or like a favor. It is fine to say we can go over a quote. Never make up facts or numbers. ' +
+    'I am writing to small business owners, freelancers and independent contractors. Never overpromise or overcommit: no promised results, customers, rankings or timelines, and no free work or extras. Offer only to help or to show some ideas. ' +
+    'This is a website build only: never mention Google Maps or a Google Business Profile. Write like a quick text from a real person: warm, plain, short sentences, contractions. ' +
+    'Never use emojis, dashes (\u2014 or \u2013), exclamation marks, jargon, "unlock", "revolutionary", "elevate", ' +
     '"boost", "seamless", "game-changer", "next level", "in today\'s world". ';
   const prompt = 'Rewrite the text below. It is ' + ask[0] + (business ? ' (business: ' + String(business).slice(0, 100) + ')' : '') + '. ' + style +
     'Keep the meaning and every name, link and number. Each version under ' + ask[1] + ' characters.\n\nText:\n' + text;
@@ -546,12 +541,24 @@ function sentEmail(p, a, text, code, folder, sheet) {
 
 // Google Voice on the web, opened to the thread with this number (or the inbox). It can't take the message, so it's copied first.
 // Voice is on a different Google account from DIYSEO. Desktop Voice ignores authuser alone, so AccountChooser switches to that account first.
-const VOICE_ACCOUNT = 'isthismylife37@gmail.com';
+// The Gmail that Voice is on lives in Script Properties VOICE_ACCOUNT, set from the app the first time (never in this public file).
+function voiceNeeded() {
+  if (!isOwner()) throw new Error('Not allowed');
+  return !PropertiesService.getScriptProperties().getProperty('VOICE_ACCOUNT');
+}
+function voiceSet(email) {
+  if (!isOwner()) throw new Error('Not allowed');
+  email = String(email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error('That does not look like an email address.');
+  PropertiesService.getScriptProperties().setProperty('VOICE_ACCOUNT', email);
+}
 function voiceLink(phone) {
   let d = String(phone || '').replace(/\D/g, '');
   if (d.length === 10) d = '1' + d;
-  const voice = 'https://voice.google.com/messages?authuser=' + encodeURIComponent(VOICE_ACCOUNT) + (d ? '&itemId=t.%2B' + d : '');
-  return 'https://accounts.google.com/AccountChooser?Email=' + encodeURIComponent(VOICE_ACCOUNT) + '&continue=' + encodeURIComponent(voice);
+  const acct = encodeURIComponent(PropertiesService.getScriptProperties().getProperty('VOICE_ACCOUNT') || '');
+  const q = [acct && 'authuser=' + acct, d && 'itemId=t.%2B' + d].filter(String).join('&');
+  const voice = 'https://voice.google.com/messages' + (q ? '?' + q : '');
+  return acct ? 'https://accounts.google.com/AccountChooser?Email=' + acct + '&continue=' + encodeURIComponent(voice) : voice;
 }
 
 // The Copy page the "Copy text for SMS" button opens: finds the send by its lead code in the Leads tab
