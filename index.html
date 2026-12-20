@@ -47,7 +47,7 @@
   label.field { display:grid; grid-template-columns:170px 1fr; gap:8px; align-items:end; margin:6px 0; }
   label.box { margin:2px 0 10px 89px; }
   .hrow { display:grid; grid-template-columns:44px 1fr auto 1fr auto; gap:8px; align-items:center; margin:6px 0; }
-  .hrow[hidden], button.copy[hidden], label.chart[hidden] { display:none; }
+  .hrow[hidden], button.copy[hidden], label.chart[hidden], label.upload[hidden] { display:none; }
   label.chart { display:flex; gap:8px; align-items:center; margin:10px 0; }
   .hrow select { width:100%; min-width:0; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); background:transparent; font:inherit; }
   .hrow select:focus { outline:none; border-bottom:2px solid var(--blue); }
@@ -301,17 +301,19 @@ fetch('v571-intake-form.gs').then(r => r.text()).then(src => {
       const pl = document.createElement('label'), photo = document.createElement('input'); photo.type = 'file'; photo.multiple = true; photo.accept = 'image/*,.pdf';
       pl.className = 'upload'; pl.append('Upload a photo or file of your hours', photo);
       const cl = document.createElement('label'), chart = document.createElement('input'); chart.type = 'checkbox'; chart.className = 'nosave'; cl.className = 'chart'; cl.append(chart, 'Or fill in the hours chart');
-      card.insertBefore(cl, rows[0].open.parentNode); card.insertBefore(pl, cl);
+      // open 24/7 replaces the photo and the chart; not saved in drafts (kept by position), like the chart tick
+      const al = document.createElement('label'), allday = document.createElement('input'); allday.type = 'checkbox'; allday.className = 'nosave'; al.className = 'chart'; al.append(allday, 'Open 24/7');
+      card.insertBefore(cl, rows[0].open.parentNode); card.insertBefore(pl, cl); card.insertBefore(al, pl);
       const notes = row(card, 'Notes'); notes.placeholder = 'e.g. closed holidays, summer hours, lunch 12–1';
       const join = () => {
         // the tick isn't saved (drafts are kept by position), so restored chart times tick it again; unticking clears the chart
         if (!chart.checked && rows.some(r => r.open.value || r.close.value || r.c.checked)) chart.checked = true;
-        const pic = photo.files.length > 0, on = chart.checked && !pic;
+        const all = allday.checked, pic = photo.files.length > 0 && !all, on = chart.checked && !pic && !all;
         // the chart shows only when ticked; a photo folds it away and keeps its times out of the answer (and the PDF)
-        cl.hidden = pic; photo.required = !chart.checked;
+        cl.hidden = pic || all; pl.hidden = all; photo.required = !chart.checked && !all;
         rows.forEach(r => { r.open.parentNode.hidden = !on; [r.open, r.close].forEach(x => x.required = on && !r.c.checked); });
         copy.hidden = !on;
-        t.value = [pic ? 'Hours photo uploaded (in their folder)' : on ? rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n') : '',
+        t.value = [all ? 'Open 24/7' : pic ? 'Hours photo uploaded (in their folder)' : on ? rows.map(r => r.day + ': ' + (r.c.checked ? 'Closed' : r.open.value && r.close.value ? ampm(r.open.value) + ' – ' + ampm(r.close.value) : '')).join('\n') : '',
           notes.value.trim() && 'Notes: ' + notes.value.trim()].filter(Boolean).join('\n');
       };
       chart.addEventListener('click', () => chart.checked || rows.forEach(r => { r.c.checked = r.open.disabled = r.close.disabled = false; r.open.value = r.close.value = ''; }));
